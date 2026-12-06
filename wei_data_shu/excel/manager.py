@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import io
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Dict, List, Optional, Sequence, Union
 
@@ -29,6 +30,17 @@ def load_workbook(*args: Any, **kwargs: Any) -> Any:
 
 
 class ExcelManager:
+    #: ``print_setup(paper_size=...)`` 支持的纸张（名称 -> Worksheet 常量名）
+    _PAPER_SIZES = {
+        "A3": "PAPERSIZE_A3",
+        "A4": "PAPERSIZE_A4",
+        "A5": "PAPERSIZE_A5",
+        "LEGAL": "PAPERSIZE_LEGAL",
+        "LETTER": "PAPERSIZE_LETTER",
+    }
+    #: 页面边距字段
+    _MARGIN_NAMES = {"left", "right", "top", "bottom", "header", "footer"}
+
     def __init__(self, file_path: Union[str, Path, None], default_sheet: str = "sheet1"):
         if file_path is None:
             raise ValueError("file_path 不能为 None")
@@ -247,6 +259,191 @@ class ExcelManager:
         copied = self.workbook.copy_worksheet(self.workbook[source_resolved])
         copied.title = target_name
         return copied
+
+    def _sheet(self, sheet_name: str) -> Worksheet:
+        resolved = self._resolve_sheet_name(sheet_name)
+        if resolved is None:
+            raise ValueError(f"工作表 '{sheet_name}' 不存在")
+        return self.workbook[resolved]
+
+    def add_image(
+        self,
+        sheet_name: str,
+        image: Union[str, Path, bytes],
+        anchor: str = "A1",
+        width: Optional[int] = None,
+        height: Optional[int] = None,
+    ) -> None:
+        """把本地图片或图片字节插入工作表（需要 Pillow，随 openpyxl 图片支持一起安装）。
+
+        ``image`` 传路径时按文件读取，传 ``bytes`` 时从内存插入（例如
+        ``figure_bytes(fig)`` 的结果）。``anchor`` 是左上角单元格，``width`` / ``height``
+        以像素为单位，省略时保持原尺寸。
+        """
+        from openpyxl.drawing.image import Image as XLImage
+
+        worksheet = self._sheet(sheet_name)
+        picture = XLImage(str(image) if isinstance(image, (str, Path)) else io.BytesIO(image))
+        if width is not None:
+            picture.width = width
+        if height is not None:
+            picture.height = height
+        worksheet.add_image(picture, anchor)
+
+    def add_chart(
+        self,
+        sheet_name: str,
+        chart_type: str = "bar",
+        data_range: str = "",
+        *,
+        titles_from_data: bool = True,
+        title: Optional[str] = None,
+        anchor: str = "E2",
+        categories_range: Optional[str] = None,
+    ) -> None:
+        """插入原生 Excel 图表（可编辑、跟随数据），类型支持 ``bar`` / ``line`` / ``pie``。
+
+        ``data_range`` 与 ``categories_range`` 使用工作表内的 A1 区域表示，例如
+        ``"B2:B10"``；``titles_from_data=True`` 时首行/首列作为系列名。
+        """
+        from openpyxl.chart import BarChart, LineChart, PieChart, Reference
+        from openpyxl.utils.cell import range_boundaries
+
+        worksheet = self._sheet(sheet_name)
+        charts = {"bar": BarChart, "line": LineChart, "pie": PieChart}
+        if chart_type not in charts:
+            raise ValueError(f"不支持的图表类型: {chart_type!r}, 可选: {tuple(charts)}")
+        if not data_range:
+            raise ValueError("data_range 不能为空，例如 'B2:B10'")
+
+        chart = charts[chart_type]()
+        chart.add_data(
+            Reference(worksheet, *range_boundaries(data_range)),
+            titles_from_data=titles_from_data,
+        )
+        if categories_range:
+            chart.set_categories(Reference(worksheet, *range_boundaries(categories_range)))
+        if title:
+            chart.title = title
+        worksheet.add_chart(chart, anchor)
+
+    # ------------------------------------------------------------ 报表排版
+    def freeze_panes(self, sheet_name: str, rows: int = 1, cols: int = 0) -> None:
+        """冻结前 ``rows`` 行与前 ``cols`` 列；``rows=0, cols=0`` 表示取消冻结。"""
+        if rows < 0 or cols < 0:
+            raise ValueError("rows / cols 不能为负数")
+        from openpyxl.utils import get_column_letter
+
+        worksheet = self._sheet(sheet_name)
+        worksheet.freeze_panes = f"{get_column_letter(cols + 1)}{rows + 1}"
+
+    def auto_filter(self, sheet_name: str, cell_range: Optional[str] = None) -> None:
+        """开启自动筛选；``cell_range`` 省略时覆盖当前数据范围（例如 ``"A1:C100"``）。"""
+        worksheet = self._sheet(sheet_name)
+        worksheet.auto_filter.ref = cell_range or worksheet.dimensions
+
+    def remove_auto_filter(self, sheet_name: str) -> None:
+        """关闭自动筛选。"""
+        self._sheet(sheet_name).auto_filter.ref = None
+
+    def conditional_formatting(
+        self,
+        sheet_name: str,
+        cell_range: str,
+        kind: str = "color_scale",
+        *,
+        value: Any = None,
+        fill: str = "FFC7CE",
+        font_color: str = "9C0006",
+        data_bar_color: str = "638EC6",
+        rank: int = 10,
+    ) -> None:
+        """给区域加条件格式。
+
+        支持的 ``kind``：
+
+        - ``color_scale``：三色阶（红-黄-绿）
+        - ``data_bar``：数据条
+        - ``greater_than`` / ``less_than`` / ``equal``：与 ``value`` 比较，命中单元格染 ``fill``／``font_color``
+        - ``duplicate``：重复值
+        - ``top`` / ``bottom``：前 / 后 ``rank`` 名
+        """
+        from openpyxl.formatting.rule import CellIsRule, ColorScaleRule, DataBarRule, Rule
+        from openpyxl.styles import Font, PatternFill
+
+        worksheet = self._sheet(sheet_name)
+        if not cell_range:
+            raise ValueError("cell_range 不能为空，例如 'C2:C100'")
+
+        if kind == "color_scale":
+            rule = ColorScaleRule(
+                start_type="min",
+                start_color="F8696B",
+                mid_type="percentile",
+                mid_value=50,
+                mid_color="FFEB84",
+                end_type="max",
+                end_color="63BE7B",
+            )
+        elif kind == "data_bar":
+            rule = DataBarRule(start_type="min", end_type="max", color=data_bar_color)
+        elif kind in {"greater_than", "less_than", "equal"}:
+            if value is None:
+                raise ValueError(f"{kind} 需要同时指定 value")
+            operator = {"greater_than": "greaterThan", "less_than": "lessThan", "equal": "equal"}[kind]
+            rule = CellIsRule(
+                operator=operator,
+                formula=[str(value)],
+                fill=PatternFill(start_color=fill, end_color=fill, fill_type="solid"),
+                font=Font(color=font_color),
+            )
+        elif kind == "duplicate":
+            rule = Rule(type="duplicateValues")
+        elif kind in {"top", "bottom"}:
+            if rank <= 0:
+                raise ValueError("rank 必须大于 0")
+            rule = Rule(type="top10" if kind == "top" else "bottom10", rank=rank)
+        else:
+            raise ValueError(f"不支持的条件格式: {kind!r}")
+
+        worksheet.conditional_formatting.add(cell_range, rule)
+
+    def print_setup(
+        self,
+        sheet_name: str,
+        *,
+        orientation: str = "landscape",
+        paper_size: str = "A4",
+        fit_width: int = 1,
+        fit_height: int = 0,
+        repeat_rows: Optional[str] = None,
+        margins: Optional[Dict[str, float]] = None,
+    ) -> None:
+        """设置打印：纸张、横 / 纵向、按页宽缩放、重复标题行与页边距。
+
+        ``repeat_rows`` 用 Excel 的写法，例如 ``"1:1"``（每页重复第 1 行）；
+        ``margins`` 可传 ``{"left": 0.5, "right": 0.5, ...}``（单位英寸）。
+        """
+        from openpyxl.worksheet.properties import PageSetupProperties
+
+        worksheet = self._sheet(sheet_name)
+        if orientation not in {"portrait", "landscape"}:
+            raise ValueError(f"不支持的纸张方向: {orientation!r}, 可选: ('portrait', 'landscape')")
+        attribute = self._PAPER_SIZES.get(paper_size.upper())
+        if attribute is None:
+            raise ValueError(f"不支持的纸张: {paper_size!r}, 可选: {tuple(self._PAPER_SIZES)}")
+
+        worksheet.page_setup.orientation = orientation
+        worksheet.page_setup.paperSize = getattr(worksheet, attribute)
+        worksheet.sheet_properties.pageSetUpPr = PageSetupProperties(fitToPage=True)
+        worksheet.page_setup.fitToWidth = fit_width
+        worksheet.page_setup.fitToHeight = fit_height
+        if repeat_rows:
+            worksheet.print_title_rows = repeat_rows
+        for name, margin in (margins or {}).items():
+            if name not in self._MARGIN_NAMES:
+                raise ValueError(f"不支持的页边距字段: {name!r}, 可选: {tuple(sorted(self._MARGIN_NAMES))}")
+            setattr(worksheet.page_margins, name, margin)
 
     def save(self, file_path: Optional[Union[str, Path]] = None) -> None:
         save_path = file_path or self.file_path

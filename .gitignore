@@ -18,3 +18,7 @@ chat_history.toml
 messages.toml
 wei_data_shu/messages.toml
 demo-output/
+
+# 本地协作记录（不随仓库分发）
+AGENTS.md
+MEMORY.md

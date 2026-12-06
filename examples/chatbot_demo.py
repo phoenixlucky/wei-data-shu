@@ -14,8 +14,11 @@ def main() -> None:
         model="llama3.2",
         messages_file="messages.toml",
         history_file="chat_history.toml",
+        timeout=60.0,  # 单次请求超时（秒）
+        retries=1,  # 连接失败 / 5xx 时重试一次
+        on_token=print,  # 流式片段回调；不传则库内不打印
     )
-    reply = bot.send_message("用一句话介绍你自己", stream=False)
+    reply = bot.send_message("用一句话介绍你自己", stream=True)
     print("\n回复:", reply)
 
 

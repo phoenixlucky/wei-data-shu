@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
+from io import BytesIO, StringIO
 from pathlib import Path
 from typing import Any
 
@@ -12,6 +14,19 @@ _EXCEL_ALIASES = {".xlsx", ".xls", ".xlsm"}
 
 #: 未显式指定编码时依次尝试的候选：``utf-8-sig`` 剥离 BOM，``gbk`` 兜底 Excel 导出的中文 CSV
 _FALLBACK_ENCODINGS = ("utf-8-sig", "gbk")
+
+_URL_FORMATS = {"json", "csv", "tsv", "xlsx", "xlsm"}
+
+#: Content-Type 关键字 -> 数据格式（按顺序匹配，先命中先用）
+_CONTENT_TYPE_FORMATS = (
+    ("json", "json"),
+    ("tab-separated", "tsv"),
+    ("csv", "csv"),
+    ("spreadsheetml", "xlsx"),
+    ("excel", "xlsx"),
+)
+
+_USER_AGENT = "wei-data-shu (https://github.com/phoenixlucky/wei-data-shu)"
 
 
 def _read_text_data(reader: Any, path: str | Path, encoding: str | None, kwargs: dict[str, Any]) -> Any:
@@ -83,4 +98,83 @@ def read_any(path: str | Path, **kwargs: Any) -> Any:
     raise ValueError(f"不支持的文件类型: {suffix!r}. 支持的扩展名: {sorted(_CSV_ALIASES | _EXCEL_ALIASES | {'.json'})}")
 
 
-__all__ = ["read_csv", "read_json", "read_excel", "read_any"]
+def _guess_url_format(url: str, content_type: str) -> str:
+    """按 URL 后缀、其次 Content-Type 推断格式；都判断不出时抛 ``ValueError``。"""
+    suffix = Path(url.split("?", 1)[0].split("#", 1)[0]).suffix.lower()
+    if suffix == ".json":
+        return "json"
+    if suffix in {".tsv"}:
+        return "tsv"
+    if suffix in {".csv", ".txt"}:
+        return "csv"
+    if suffix in {".xlsx", ".xlsm"}:
+        return "xlsx"
+
+    lowered = (content_type or "").lower()
+    for marker, data_format in _CONTENT_TYPE_FORMATS:
+        if marker in lowered:
+            return data_format
+    raise ValueError(
+        f"无法判断 {url} 的数据格式（Content-Type: {content_type or '未知'}），请显式传 format="
+        + " / ".join(sorted(_URL_FORMATS))
+    )
+
+
+def _decode_content(content: bytes, encoding: str | None) -> str:
+    """按候选编码解码响应体；显式传入的编码只用它。"""
+    candidates = [encoding] if encoding else list(_FALLBACK_ENCODINGS)
+    for candidate in candidates:
+        try:
+            return content.decode(candidate)
+        except UnicodeDecodeError:
+            continue
+    return content.decode(encoding or "utf-8", errors="replace")
+
+
+def read_url(
+    url: str,
+    *,
+    format: str | None = None,
+    params: Mapping[str, Any] | None = None,
+    headers: Mapping[str, str] | None = None,
+    timeout: float = 10.0,
+    encoding: str | None = None,
+    **kwargs: Any,
+) -> Any:
+    """把 HTTP(S) 上的数据拉取并解析成 DataFrame。
+
+    格式按 ``format`` > URL 后缀 > ``Content-Type`` 推断，支持 ``json`` / ``csv`` / ``tsv`` / ``xlsx``。
+    其余关键字参数转发给对应的 ``pandas.read_*``。
+
+    Examples:
+        >>> read_url("https://api.example.com/sales", params={"month": "2026-12"})
+        >>> read_url("https://example.com/export", format="csv", encoding="gbk")
+    """
+    require_deps("pandas")
+    import requests
+
+    if format is not None and format.lower() not in _URL_FORMATS:
+        raise ValueError(f"不支持的数据格式: {format!r}, 可选: {sorted(_URL_FORMATS)}")
+
+    request_headers = {"User-Agent": _USER_AGENT}
+    if headers:
+        request_headers.update(headers)
+
+    try:
+        response = requests.get(url, params=params, headers=request_headers, timeout=timeout)
+        response.raise_for_status()
+    except requests.exceptions.RequestException as exc:
+        raise ValueError(f"下载失败: {url}: {exc}") from exc
+
+    resolved = (format or _guess_url_format(url, response.headers.get("Content-Type", ""))).lower()
+    if resolved == "json":
+        return pd.read_json(BytesIO(response.content), **kwargs)
+    if resolved in {"csv", "tsv"}:
+        text = _decode_content(response.content, encoding)
+        sep = kwargs.pop("sep", "\t" if resolved == "tsv" else ",")
+        return pd.read_csv(StringIO(text), sep=sep, **kwargs)
+    require_deps("openpyxl")
+    return pd.read_excel(BytesIO(response.content), **kwargs)
+
+
+__all__ = ["read_csv", "read_json", "read_excel", "read_any", "read_url"]

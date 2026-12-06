@@ -22,6 +22,41 @@ except ImportError:  # pragma: no cover - 依赖缺失时跳过，而非报错
 _SKIP_REASON = "analysis extras 未安装或不可用（pip install wei-data-shu[analysis]）"
 
 
+class TestStringBabaFiltering(unittest.TestCase):
+    """0.11.0：filter_string_list 按「一项一行」匹配，不再遍历字符。"""
+
+    def test_filters_list_input_by_keyword(self):
+        items = ["苹果手机", "香蕉牛奶", "橘子汽水", "笔记本"]
+        self.assertEqual(StringBaba(items).filter_string_list(["手机", "汽水"]), ["苹果手机", "橘子汽水"])
+
+    def test_filters_multiline_text_by_keyword(self):
+        self.assertEqual(StringBaba("苹果手机\n笔记本\n橘子汽水").filter_string_list(["手机"]), ["苹果手机"])
+
+    def test_returns_empty_when_nothing_matches(self):
+        self.assertEqual(StringBaba(["苹果"]).filter_string_list(["手机"]), [])
+
+    def test_sql_list_skips_blank_lines(self):
+        self.assertEqual(StringBaba("a\n\nb\n").format_string_sql(), '"a","b"')
+
+
+class TestDateFormatDefaults(unittest.TestCase):
+    """0.11.0：格式按 timeclass 取默认值，显式格式不再被改写。"""
+
+    def test_date_default_format_is_compact_date(self):
+        self.assertRegex(DateFormat(interval_day=0).get_timeparameter(), r"^\d{8}$")
+
+    def test_time_default_format_is_hour_minute(self):
+        self.assertRegex(DateFormat(interval_day=0, timeclass="time").get_timeparameter(), r"^\d{4}$")
+
+    def test_explicit_format_is_respected_for_time(self):
+        value = DateFormat(interval_day=0, timeclass="time").get_timeparameter(Format="%Y%m%d")
+        self.assertRegex(str(value), r"^\d{8}$")
+
+    def test_explicit_format_is_respected_for_date(self):
+        value = DateFormat(interval_day=0, timeclass="date").get_timeparameter(Format="%H:%M")
+        self.assertRegex(str(value), r"^\d{2}:\d{2}$")
+
+
 class TestTextDomain(unittest.TestCase):
     def test_string_baba_formats_sql_list(self):
         data = "\napple\nbanana\n"

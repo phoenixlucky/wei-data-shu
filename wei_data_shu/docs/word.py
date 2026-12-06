@@ -7,6 +7,7 @@
 
 from __future__ import annotations
 
+import io
 import re
 from pathlib import Path
 from typing import Any
@@ -78,8 +79,9 @@ def write_docx(document: Document, path: PathLike) -> Path:
                     for col_index, value in enumerate(row):
                         table.cell(row_index, col_index).text = value
         elif isinstance(node, Image):
-            if node.path and Path(node.path).exists():
-                docx.add_picture(node.path, width=Inches(_IMAGE_WIDTH_INCHES))
+            source = io.BytesIO(node.data) if node.data is not None else node.path
+            if source is not None and (node.data is not None or Path(str(node.path)).exists()):
+                docx.add_picture(source, width=Inches(_IMAGE_WIDTH_INCHES))
                 if node.caption:
                     docx.add_paragraph(node.caption, style="Caption")
         elif isinstance(node, PageBreak):

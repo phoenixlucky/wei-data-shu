@@ -10,6 +10,7 @@ PingFang SC / Noto Sans CJK 等），中文标签默认即可正常显示；未�
 
 from __future__ import annotations
 
+import io
 import logging
 from typing import Any, Iterable
 
@@ -117,6 +118,18 @@ def _require_and_finalize(fig: Any, save_path: str | None, show: bool) -> Any:
     if show:
         _show(fig)
     return fig
+
+
+def figure_bytes(fig: Any, *, dpi: int = 150, image_format: str = "png") -> bytes:
+    """把图表对象编码为图片字节，便于直接嵌入文档，免去落盘临时文件。
+
+    Examples:
+        >>> bytes_ = figure_bytes(plot_line(df))
+        >>> Document().add_figure(plot_line(df), caption="月度趋势")
+    """
+    buffer = io.BytesIO()
+    fig.savefig(buffer, format=image_format, dpi=dpi, bbox_inches="tight")
+    return buffer.getvalue()
 
 
 def _numeric_cols(df: Any, cols: Iterable[str] | None = None) -> list[str]:
@@ -293,6 +306,7 @@ def plot_corr_heatmap(
 __all__ = [
     "setup_chinese_font",
     "resolve_font_path",
+    "figure_bytes",
     "plot_line",
     "plot_bar",
     "plot_hist",

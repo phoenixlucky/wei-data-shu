@@ -8,7 +8,7 @@
 
 **English:** A domain-oriented toolkit for everyday office automation and data work — Excel, Word / PowerPoint, MySQL, email, file handling, text analytics, charts, trend forecasting and local LLM chat. Nine domain packages, lazily imported, no startup overhead.
 
-[![Python](https://img.shields.io/badge/Python-3.10%20%7C%203.11%20%7C%203.12%20%7C%203.13%20%7C%203.14-blue?logo=python&logoColor=white)](https://www.python.org/)
+[![Python](https://img.shields.io/badge/Python-3.10%20%7C%203.11%20%7C%203.12%20%7C%203.13%20%7C%203.14%20%7C%203.15-blue?logo=python&logoColor=white)](https://www.python.org/)
 [![PyPI version](https://img.shields.io/pypi/v/wei-data-shu?color=blue&cacheSeconds=3600)](https://pypi.org/project/wei-data-shu/)
 [![License](https://img.shields.io/badge/License-GPLv3-blue.svg)](./LICENSE)
 [![Development Status](https://img.shields.io/badge/status-beta-yellow)](https://pypi.org/project/wei-data-shu/)
@@ -29,9 +29,11 @@
 
 ## ✨ 特性
 
-- **九大领域一个入口** — 数据库（MySQL）、Excel、文档、文件、文本、数据分析、邮件、AI 对话、通用工具，都在 `wei_data_shu` 下面
-- **文档格式自由互转** — `md` / `docx` / `pptx` 任意方向互转，`xlsx` 也能整本读进来当数据源；底层共用一套 `Document` 中间模型，所以格式之间可以随意组合
-- **一行出文档** — 二维列表或 DataFrame 直接变成 Markdown / Word / PPT 文件
+- **九大领域一个入口** — 数据库（MySQL / SQLite）、Excel、文档、文件、文本、数据分析、邮件、AI 对话、通用工具，都在 `wei_data_shu` 下面
+- **文档格式自由互转** — `md` / `docx` / `pptx` / `html` 任意方向互转，`xlsx` 也能整本读进来当数据源；底层共用一套 `Document` 中间模型，所以格式之间可以随意组合
+- **一行出文档** — 二维列表或 DataFrame 直接变成 Markdown / Word / PPT / HTML 文件
+- **图表直接进报告** — `Document().add_figure(fig)` 把 matplotlib 图内嵌进 md / docx / pptx，不必先落盘再插入
+- **一条命令出报告** — `wei-data-shu report sales.csv -o 月报.html --describe --chart 月份:销售额`：统计、图表、明细表一次成文
 - **启动不为它买单** — 根包只暴露领域名，`import wei_data_shu` 不会顺手把 pandas / matplotlib 拉起来
 - **核心包很轻** — 只依赖 `toml` 和 `requests`；Excel、Word、数据库、图表这些重能力各占一个 extras，按需安装
 - **Jupyter 里顺手** — 图表返回 `Figure` 直接内联显示，中文字体自动配好，`Document` 渲染成带边框的表格预览
@@ -82,6 +84,8 @@ pip install wei-data-shu
 | 读写 Word / PowerPoint、文档互转、读 `.xlsx` | `pip install "wei-data-shu[docs]"` | python-docx, python-pptx, openpyxl |
 | 用本机 Excel 程序打开工作簿、启停宏、运行宏 | `pip install "wei-data-shu[excel-client]"` | xlwings（还需本机装 Microsoft Excel） |
 | 连接 MySQL | `pip install "wei-data-shu[database]"` | mysql-connector-python |
+| 连接 PostgreSQL | `pip install "wei-data-shu[postgres]"` | psycopg |
+| 假设检验（t / 卡方 / ANOVA / 正态性） | `pip install "wei-data-shu[stats]"` | scipy, pandas |
 | 词频、词云、趋势预测、数据清洗、画图 | `pip install "wei-data-shu[analysis]"` | jieba, numpy, matplotlib, statsmodels, wordcloud, pandas, openpyxl |
 
 邮件、文件管理、AI 对话、颜色 / 密码 / 日期这些工具都在核心包里（只用标准库和 `requests`），不用装 extras。
@@ -191,10 +195,11 @@ from wei_data_shu.utils import fn_timer, generate_password, search_colors, in_no
 
 ### 文档读写与互转
 
-`docs` 域里所有格式共用一套 `Document` 中间模型：`md` / `docx` / `pptx` 可读可写，
-`xlsx` 只作读取来源（每个工作表渲染成一页）。所以任意两方互转都自动成立：
+`docs` 域里所有格式共用一套 `Document` 中间模型：`md` / `docx` / `pptx` / `html` 可写，
+`md` / `docx` / `pptx` / `xlsx` 可读，`xlsx` 只作读取来源（每个工作表渲染成一页）。所以任意两方互转都自动成立：
 
 ```python
+from wei_data_shu.analysis import plot_line
 from wei_data_shu.docs import Document, convert, to_markdown, to_ppt, to_word
 
 rows = [["渠道", "销售额"], ["电商", 12580], ["门店", 9680]]
@@ -204,14 +209,15 @@ to_markdown(rows, "report.md", title="月度报告")   # 零额外依赖
 to_word(rows, "report.docx", title="月度报告")     # 需要 wei-data-shu[docs]
 to_ppt(rows, "report.pptx", title="月度报告")      # 需要 wei-data-shu[docs]
 
-# 想要更复杂的文档，就用链式构造
-Document(title="月度报告").add_heading("月度报告", 1).add_table(rows).add_bullets(
-    ["电商同比 +12%", "门店同比 +3%"]
-).save("report.md")
+# 想要更复杂的文档，就用链式构造（add_figure 把图表直接嵌进报告）
+Document(title="月度报告").add_heading("月度报告", 1).add_table(rows).add_figure(
+    plot_line(df, x="月份", y="销售额"), caption="销售趋势"
+).save("report.html")
 
-# 跨格式互转：md / docx / pptx 任意方向（按扩展名自动分派）
+# 跨格式互转：md / docx / pptx / html 任意方向（按扩展名自动分派）
 convert("report.md", "report.docx")
 convert("report.docx", "outline.pptx")
+convert("report.md", "report.html")
 
 # Excel 工作簿当来源：整本读入（一个工作表一页）
 convert("sales.xlsx", "sales.md")
@@ -255,8 +261,10 @@ result = OpenExcel("report.xlsm", "report-result.xlsm").run_macro(
 安装后可以直接在终端用：
 
 ```bash
-# 查看帮助
-wei-data-shu --help
+# 查看帮助与版本
+wei-data-shu --help            # 总帮助（含常用示例）
+wei-data-shu help plot         # 某个命令的完整帮助
+wei-data-shu --version         # 版本号
 # 或者
 python -m wei_data_shu --help
 ```
@@ -275,12 +283,13 @@ wei-data-shu password --count 10 --length 13
 wei-data-shu date                    # 2026-09-16
 wei-data-shu date --days 1 --format "%Y%m%d"
 
-# Excel 工作簿信息（需要 excel extras）
+# Excel 工作簿信息（需要 openpyxl）
 wei-data-shu excel info report.xlsx  # 列出各工作表行数
 
 # 文档互转与预览
-wei-data-shu convert report.md -o report.docx   # md -> docx / pptx
-wei-data-shu md report.docx                     # 把文档打印成 Markdown
+wei-data-shu convert report.md -o report.docx    # md -> docx / pptx / html
+wei-data-shu convert report.md -o report.html    # 直接产出网页
+wei-data-shu md report.docx                      # 把文档打印成 Markdown
 wei-data-shu md2html report.md -o report.html    # 渲染成 HTML 页面（--fragment 只要片段）
 
 # 文件与文本小工具（核心包，无需 extras）
@@ -291,12 +300,25 @@ wei-data-shu table report.md                    # Markdown 表格 -> CSV
 
 # 数据分析（需要 analysis extras）
 wei-data-shu data info sales.csv                # 行列数 / 缺失值 / 前 5 行
+wei-data-shu data describe sales.csv            # 均值 / 分位 / 偏度 / 峰度 / 缺失率
+wei-data-shu data export sales.csv -o sales.xlsx # 转存 CSV / JSON / Excel
+wei-data-shu data fetch https://example.com/api -o remote.csv --format json
 wei-data-shu plot sales.csv -k line -x 月份 -y 销量 -o line.png
+wei-data-shu report sales.csv -o 月报.html --describe --chart 月份:销售额 --table
 
 # 邮件与数据库（密码建议放环境变量，别写进 shell 历史）
 wei-data-shu mail send --host smtp.qq.com --user me@qq.com \
-  --to boss@corp.com --subject "日报" --body-file report.html --html
+  --to boss@corp.com --cc team@corp.com --subject "日报" --body-file report.html --html
+wei-data-shu mail send --host smtp.qq.com --user me@qq.com --to-file team.csv \
+  --subject "日报" --body-file report.html --html
+wei-data-shu mail bulk --host smtp.qq.com --user me@qq.com -f team.csv \
+  --subject "{{name}} 的日报" --body-file template.txt
+wei-data-shu report sales.csv -o 月报.html --describe --chart 月份:销售额 \
+  --mail --mail-host smtp.qq.com --mail-user me@qq.com --mail-to boss@corp.com
 wei-data-shu db query --user root --database shop --sql "SELECT * FROM users LIMIT 5"
+
+# 定时任务（生成 crontab / schtasks 写法，调度交给系统）
+wei-data-shu schedule --daily 08:30 -- wei-data-shu report sales.csv -o 月报.html
 ```
 
 ---
@@ -320,11 +342,25 @@ wei-data-shu db query --user root --database shop --sql "SELECT * FROM users LIM
 | 用本机 Excel 刷新公式、跑宏 | `OpenExcel` | `[excel-client]` |
 | 找最新文件夹、批量复制重命名 | `FileManagement` | 核心包 |
 | 发纯文本 / HTML 邮件、带附件 | `DailyEmailReport` | 核心包 |
+| 按名单文件批量加收件人 | `read_recipients` / `add_receivers_from_file` | 核心包 |
+| 生成报告并直接发出 | `wei-data-shu report ... --mail` | `[analysis]` + 邮箱 |
+| 每人一封、带模板变量群发 | `wei-data-shu mail bulk` / `send_bulk` | 核心包 + 邮箱 |
+| 生成定时任务命令 | `wei-data-shu schedule --daily 08:30 -- ...` | 核心包 |
 | 连 MySQL 增删改查、调用存储过程 | `MySQLDatabase` | `[database]` |
+| 本地零配置库（`shop.db` / 内存库） | `SQLiteDatabase` | 核心包（标准库） |
+| 连 PostgreSQL | `PostgresDatabase` | `[postgres]` |
+| 假设检验（两组均值 / 卡方 / 方差分析） | `t_test` / `chi_square` / `anova` | `[stats]` |
+| 直接读 URL / 接口数据 | `read_url(url)` | `[analysis]` |
 | 词频统计、画词云 | `TextAnalysis` | `[analysis]` |
 | 预测趋势（单列 / 多列） | `TrendPredictor` / `MultipleTrendPredictor` | `[analysis]` |
 | 读 CSV / JSON / Excel，清洗数据 | `read_any` / `DataCleaner` | `[analysis]` |
+| 描述统计、相关、透视、抽样 | `describe` / `correlation` / `pivot` / `sample` | `[analysis]` |
+| 数据导出为 CSV / JSON / Excel | `write_any` / `write_excel` | `[analysis]` |
 | 画折线、柱状、热力图等 | `plot_line` / `plot_bar` / `plot_corr_heatmap` … | `[analysis]` |
+| 把图直接放进 Word / PPT / 网页 | `Document().add_figure(fig)` | `[docs]` |
+| 读数据一键出报告（统计 + 图 + 表） | `wei-data-shu report` / `Report` | `[analysis]` + `[docs]` |
+| 在 Excel 里插图表 / 图片 | `ExcelManager.add_chart` / `add_image` | `[excel]` |
+| Excel 报表排版（冻结 / 筛选 / 条件格式 / 打印） | `freeze_panes` / `auto_filter` / `conditional_formatting` / `print_setup` | `[excel]` |
 | 跟本地 Ollama 模型对话 | `ChatBot` | 核心包 + 本机 Ollama |
 
 ---
@@ -333,14 +369,14 @@ wei-data-shu db query --user root --database shop --sql "SELECT * FROM users LIM
 
 | 领域 | 导入路径 | 主要 API | 能做什么 |
 | --- | --- | --- | --- |
-| 数据库 | `wei_data_shu.database` | `MySQLDatabase`, `MySQLDatabaseError` | MySQL 连接、查询、插入、更新、删除、存储过程 |
-| Excel | `wei_data_shu.excel` | `ExcelManager`, `ExcelHandler`, `OpenExcel`, `ExcelOperation`, `quick_excel`, `read_excel_quick`, `create_workbook` | 读写工作簿、样式、DataFrame、工作表管理、拆分合并、宏启用/禁用与调用 |
-| 文档 | `wei_data_shu.docs` | `Document`, `build`, `to_markdown`, `to_word`, `to_ppt`, `to_docx`, `to_pptx`, `read_doc`, `convert`, `read_markdown`, `write_markdown`, `parse_markdown`, `render_markdown`, `df_to_markdown`, `markdown_to_df`, `render_table`, `render_html`, `read_docx`, `write_docx`, `read_pptx`, `write_pptx`, `read_xlsx` | Markdown / HTML 预览（均零依赖）、Word / PowerPoint 读写、`xlsx` 读取、md·docx·pptx 任意互转、表格与 DataFrame 互转 |
+| 数据库 | `wei_data_shu.database` | `MySQLDatabase`, `MySQLDatabaseError`, `PostgresDatabase`, `PostgresDatabaseError`, `SQLiteDatabase`, `SQLiteDatabaseError` | MySQL / PostgreSQL / SQLite 连接、查询、插入、更新、删除、存储过程（MySQL） |
+| Excel | `wei_data_shu.excel` | `ExcelManager`, `ExcelHandler`, `OpenExcel`, `ExcelOperation`, `quick_excel`, `read_excel_quick`, `create_workbook` | 读写工作簿、样式、DataFrame、工作表管理、拆分合并、原生图表与图片插入、冻结窗格/自动筛选/条件格式/打印设置、宏启用/禁用与调用 |
+| 文档 | `wei_data_shu.docs` | `Document`, `Report`, `build`, `to_markdown`, `to_word`, `to_ppt`, `to_docx`, `to_pptx`, `read_doc`, `convert`, `read_markdown`, `write_markdown`, `parse_markdown`, `render_markdown`, `df_to_markdown`, `markdown_to_df`, `render_table`, `render_html`, `render_html_page`, `read_docx`, `write_docx`, `read_pptx`, `write_pptx`, `read_xlsx` | Markdown / HTML 渲染（均零依赖）、Word / PowerPoint 读写、`xlsx` 读取、md·docx·pptx·html 任意互转、图表内嵌、报表模板、表格与 DataFrame 互转 |
 | 文件 | `wei_data_shu.files` | `FileManagement` | 查找最新文件夹、复制文件、批量重命名、删除 |
-| 邮件 | `wei_data_shu.mail` | `DailyEmailReport`, `MailError` | SMTP/SSL 发送纯文本/HTML 邮件、附件 |
+| 邮件 | `wei_data_shu.mail` | `DailyEmailReport`, `MailError`, `read_recipients`, `read_recipient_records`, `render_template` | SMTP/SSL 发送纯文本/HTML 邮件、抄送密送、附件、超时重试、名单文件批量收件人、逐人模板群发 |
 | 文本 | `wei_data_shu.text` | `DateFormat`, `StringBaba`, `decrypt`, `eFormat`, `TextAnalysis`, `TrendPredictor`, `MultipleTrendPredictor`, `textCombing` | 日期格式化、字符串清洗、词频分析、词云、ARIMA 趋势预测、段落重组、存储过程参数拼接 |
-| 数据分析 | `wei_data_shu.analysis` | `read_csv`, `read_json`, `read_excel`, `read_any`, `DataCleaner`, `plot_line`, `plot_bar`, `plot_hist`, `plot_box`, `plot_scatter`, `plot_pie`, `plot_corr_heatmap`, `setup_chinese_font`, `resolve_font_path` | 通用数据读取、缺失值/重复值/异常值处理、归一化、类别编码、常用图表绘制、相关热力图、中文字体自动配置与字体路径解析 |
-| AI | `wei_data_shu.ai` | `ChatBot` | 对接 Ollama API，支持流式/非流式对话、聊天记录持久化 |
+| 数据分析 | `wei_data_shu.analysis` | `read_csv`, `read_json`, `read_excel`, `read_any`, `read_url`, `write_csv`, `write_json`, `write_excel`, `write_any`, `DataCleaner`, `describe`, `correlation`, `pivot`, `sample`, `t_test`, `chi_square`, `anova`, `normality_test`, `plot_line`, `plot_bar`, `plot_hist`, `plot_box`, `plot_scatter`, `plot_pie`, `plot_corr_heatmap`, `figure_bytes`, `setup_chinese_font`, `resolve_font_path` | 通用数据读取（本地 / URL）与导出、描述统计/相关/透视/抽样、假设检验、缺失值/重复值/异常值处理、归一化、类别编码、常用图表绘制、图表字节化、中文字体自动配置 |
+| AI | `wei_data_shu.ai` | `ChatBot`, `ChatBotError` | 对接 Ollama API，支持流式/非流式对话、令牌回调、超时重试、聊天记录持久化 |
 | 工具 | `wei_data_shu.utils` | `fn_timer`, `generate_password`, `search_colors`, `color_records`, `mav_colors`, `in_notebook`, `read_text`, `bom_tolerant_encoding` | 函数计时器、安全密码生成、颜色检索、Jupyter 环境探测、BOM 安全的文本读取 |
 
 > `docs` 域里还包含 `ExcelHandler` / `ExcelOperation` / `OpenExcel` / `FileManagement`，用于把 Excel 和文件操作编排成复合工作流。
@@ -356,28 +392,32 @@ wei_data_shu/
 │  ├─ __main__.py           # python -m 入口
 │  ├─ _api.py               # 统一公开 API 注册表
 │  ├─ _deps.py              # 共享可选依赖核心（依赖名映射与安装提示）
-│  ├─ cli.py                # 命令行接口（14 个子命令，见 docs/USAGE.md 第 1 节）
+│  ├─ cli.py                # 命令行接口（16 个子命令，见 docs/USAGE.md 第 1 节）
 │  ├─ py.typed              # PEP 561 类型标记（IDE 补全）
 │  ├─ ai/                   # AI 能力（ChatBot, Ollama）
 │  ├─ analysis/             # 数据分析
-│  │  ├─ io.py              #   通用数据读取（CSV/JSON/Excel, read_any）
+│  │  ├─ io.py              #   通用数据读取（本地 read_any / 远程 read_url）
+│  │  ├─ export.py          #   数据导出（write_csv / write_json / write_excel / write_any）
 │  │  ├─ cleaning.py        #   DataCleaner（缺失/重复/异常值, 归一化, 编码）
+│  │  ├─ stats.py           #   描述统计 / 相关 / 透视 / 抽样
+│  │  ├─ hypothesis.py      #   假设检验（t 检验 / 卡方 / ANOVA / 正态性）
 │  │  ├─ charts.py          #   可视化（折线/柱状/直方/箱线/散点/饼图/热力图）
 │  │  └─ _deps.py           #   可选依赖守卫
-│  ├─ database/             # 数据库能力（MySQL）
+│  ├─ database/             # 数据库能力（MySQL / PostgreSQL / SQLite）
 │  ├─ docs/                 # 文档能力
-│  │  ├─ model.py           #   中间模型: Document 与各类节点
+│  │  ├─ model.py           #   中间模型: Document 与各类节点（含内嵌图片 add_figure）
 │  │  ├─ md.py              #   Markdown 读写（零第三方依赖）
-│  │  ├─ html.py            #   HTML 片段渲染（零第三方依赖，notebook 预览）
+│  │  ├─ html.py            #   HTML 片段 / 完整页面渲染（零第三方依赖）
 │  │  ├─ word.py            #   Word 读写（python-docx）
 │  │  ├─ slides.py          #   PowerPoint 读写（python-pptx）
 │  │  ├─ sheet.py           #   Excel 工作簿读取（openpyxl，仅作源格式）
-│  │  ├─ conversion.py      #   跨格式互转 convert()
+│  │  ├─ conversion.py      #   跨格式互转 convert()（含 .html 目标）
 │  │  ├─ quick.py           #   一行式 API: to_markdown / to_word / to_ppt
+│  │  ├─ report.py          #   报表模板 Report（指标 / 分节 / 图表 / 样式化 HTML）
 │  │  ├─ workflow.py        #   文档工作流（Excel + 文件处理组合）
 │  │  └─ _deps.py           #   可选依赖守卫
 │  ├─ excel/                # Excel 能力
-│  │  ├─ manager.py         #   核心: ExcelManager
+│  │  ├─ manager.py         #   核心: ExcelManager（含 add_chart / add_image）
 │  │  ├─ handler.py         #   兼容: ExcelHandler
 │  │  ├─ client.py          #   桌面: OpenExcel (xlwings)
 │  │  ├─ operations.py      #   高级: ExcelOperation (拆分/合并/CSV)
@@ -385,7 +425,7 @@ wei_data_shu/
 │  │  ├─ _helpers.py        #   内部: 样式/创建/自动范围
 │  │  └─ _deps.py           #   可选依赖守卫
 │  ├─ files/                # 文件处理（FileManagement）
-│  ├─ mail/                 # 邮件发送（DailyEmailReport）
+│  ├─ mail/                 # 邮件发送（DailyEmailReport、名单读取、逐人群发）
 │  ├─ text/                 # 文本处理
 │  │  ├─ core.py            #   DateFormat, StringBaba, decrypt
 │  │  ├─ analysis.py        #   TextAnalysis (jieba 分词, 词云)
@@ -413,7 +453,7 @@ wei_data_shu/
 | **惰性导入** | 每个领域包用 `__getattr__` 按需加载，避免启动时把所有依赖都导一遍 |
 | **统一入口** | 根包只暴露领域包名称，公开 API 一律走 `wei_data_shu.<领域>.名字` |
 | **结构清晰** | 按领域分包，各管各的；`docs` 包既提供文档格式后端，也提供跨领域的复合工作流 |
-| **格式中立** | 格式差异都收敛到 `Document` 中间模型：`md` / `docx` / `pptx` 可读可写，`xlsx` 只作源格式；新增一个后端，全部互转立刻可用 |
+| **格式中立** | 格式差异都收敛到 `Document` 中间模型：`md` / `docx` / `pptx` / `html` 可写，`md` / `docx` / `pptx` / `xlsx` 可读，`xlsx` 只作源格式；新增一个后端，全部互转立刻可用 |
 | **可选依赖** | Word/PPT/Excel 源、数据库、文本分析、Excel App 通过 `[docs]` `[excel]` `[database]` `[analysis]` `[excel-client]` 按需安装，核心包只依赖 `toml` / `requests` |
 
 ---
@@ -443,30 +483,29 @@ print(to_markdown([["渠道", "销售额"], ["电商", 12580]], title="月报"))
 
 | 类别 | 功能 | 说明 | 优先级 |
 | --- | --- | --- | --- |
-| 数据接入 | SQLite / PostgreSQL 支持 | 数据库层目前仅 MySQL，计划扩展本地零配置的 SQLite 与常用 PostgreSQL | 中 |
-| 数据接入 | HTTP/API 数据抓取封装 | 把 `requests` 封装成「拉取 → 解析 → DataFrame」的一站式接口 | 中 |
-| 数据接入 | 数据导出封装 | 一键把 DataFrame 导出到 CSV / JSON / Excel（多工作表） | 低 |
-| 统计分析 | 描述性统计汇总 | 一键输出均值/分位数/偏度/峰度/缺失比例 | 高 |
-| 统计分析 | 相关性分析 API | 独立的 Pearson / Spearman / Kendall 相关系数与显著性 | 高 |
-| 统计分析 | 假设检验 | t 检验、卡方检验、ANOVA | 中 |
-| 统计分析 | 透视表 / 抽样封装 | pivot table、随机抽样、分层抽样 | 中 |
+| 数据接入 | HTTP 分页与重试 | `read_url` 已支持单次拉取；分页、限流重试待补 | 中 |
 | 建模 | 回归与分类 | 线性回归、逻辑回归封装 | 中 |
 | 建模 | 聚类与降维 | KMeans、PCA | 中 |
 | 建模 | 通用模型评估 | 分类/回归指标一键计算与交叉验证 | 低 |
-| 交付 | 分析报告自动生成 | Word / PPT / Markdown 导出已在 0.8.0 落地，待补 HTML 模板化报告与统计结论自动嵌入 | 中 |
-| 交付 | 图表插入文档 | 把 matplotlib 图写进 Word / PPT / Markdown（`Document.add_image` 已支持本地图片） | 中 |
-| 交付 | 图表插入 Excel | 把 matplotlib 图写进 Excel 工作表，打通 analysis 与 excel 两个域 | 中 |
-| 工程 | 定时任务调度 | 报表 / 抓取任务的定时执行配置 | 低 |
+| 工程 | 定时任务模板 | `schedule` 已能生成 cron / schtasks 写法；更复杂的多步流水线编排待定 | 低 |
+
+> 0.12.0：描述统计、相关性、透视/抽样、数据导出、图表内嵌文档与 Excel 原生图表、`.html` 输出目标。
+> 0.13.0：报表模板 `Report` 与一键 `report` 命令。
+> 0.14.0：SQLite 与 `read_url` 数据接入。
+> 0.15.0：报告直发与名单收件人。
+> 0.16.0：Excel 报表排版（冻结 / 筛选 / 条件格式 / 打印）。
+> 0.17.0：假设检验、PostgreSQL、逐人模板群发、`schedule` 定时任务命令。
+> 0.18.0：聚合发布，把 0.11.0–0.17.0 的变更一次性发布到 PyPI（上一已发布版本为 0.10.0）。
 
 ---
 
 ## 🚢 发布
 
-打 `wei-data-shu-<版本>` 格式的 tag（例如 `wei-data-shu-0.10.0`）并推送，CI 会自动构建并发布到 PyPI：
+打 `wei-data-shu-<版本>` 格式的 tag（例如 `wei-data-shu-0.18.0`）并推送，CI 会自动构建并发布到 PyPI：
 
 ```bash
-git tag wei-data-shu-0.10.0
-git push origin wei-data-shu-0.10.0
+git tag wei-data-shu-0.18.0
+git push origin wei-data-shu-0.18.0
 ```
 
 > 前提：仓库需配置 `PYPI_TOKEN` secret（见 [release.yml](.github/workflows/release.yml)）。

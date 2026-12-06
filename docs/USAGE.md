@@ -22,7 +22,7 @@ pip install "wei-data-shu[docs]"         # Word/PPT 读写、xlsx 读取与 md/d
 ## 目录
 
 1. [命令行工具](#1-命令行工具)
-2. [MySQLDatabase（数据库）](#2-mysqldatabase数据库)
+2. [数据库（MySQL / SQLite）](#2-数据库mysql--sqlite)
 3. [Excel（电子表格）](#3-excel电子表格)
 4. [DailyEmailReport（邮件）](#4-dailyemailreport邮件)
 5. [DateFormat（日期处理）](#5-dateformat日期处理)
@@ -42,30 +42,38 @@ pip install "wei-data-shu[docs]"         # Word/PPT 读写、xlsx 读取与 md/d
 安装后可直接使用 `wei-data-shu`，或通过 `python -m wei_data_shu` 调用。
 
 ```bash
-wei-data-shu --help        # 查看所有子命令
-wei-data-shu <命令> --help  # 查看某个子命令的参数
+wei-data-shu --help          # 查看所有子命令
+wei-data-shu help            # 同上，显式 help 子命令
+wei-data-shu help plot       # 查看某个命令的完整帮助
+wei-data-shu <命令> --help    # 查看某个子命令的参数
+wei-data-shu --version       # 打印版本号
 ```
 
 ### 子命令总览
 
 | 子命令 | 作用 | 依赖 |
 | --- | --- | --- |
+| `help` | 打印总帮助，或某个命令 / 子命令的帮助 | 无 |
 | `password` | 生成易读安全密码 | 无 |
 | `colors` | 查看 / 检索颜色（英文名、中文名、HEX） | 无 |
 | `date` | 日期计算（今天 / 回退 N 天） | 无 |
 | `excel info` | 查看 Excel 工作簿各工作表行数 | `[excel]` extras |
-| `convert` | 文档格式互转（源：md / docx / pptx / xlsx，目标：md / docx / pptx） | 目标格式对应的 extras |
+| `convert` | 文档格式互转（源：md / docx / pptx / xlsx，目标：md / docx / pptx / html） | 目标格式对应的 extras |
 | `md` | 把任意支持的文档打印为 Markdown | 源格式对应的 extras |
 | `files latest` | 找创建时间最新的子文件夹 | 无 |
 | `md2html` | 把文档渲染为 HTML 页面 / 片段 | 源格式对应的 extras |
 | `text clean` | 文本去重、重新编号或转 SQL IN 列表 | 无 |
 | `table` | Markdown 表格 ⇄ CSV / TSV | 无 |
 | `data info` | 数据文件行列数、每列缺失值与前几行 | `[analysis]` extras |
+| `data describe` | 数值列描述统计（均值 / 分位 / 偏度 / 峰度 / 缺失率） | `[analysis]` extras |
+| `data export` | 数据转存为 CSV / TSV / JSON / Excel | `[analysis]` extras |
+| `data fetch` | 从 URL 拉取数据并转存为本地文件 | `[analysis]` extras |
 | `plot` | 折线 / 柱状 / 直方 / 箱线 / 散点 / 饼图 / 相关性热力图 | `[analysis]` extras |
+| `report` | 读数据 → 统计 → 图表 → 明细表，一键生成报告 | `[analysis]` + `[docs]` extras |
 | `mail send` | 发纯文本或 HTML 邮件，可带附件 | 核心包（需 SMTP 凭据） |
 | `db query` | 连 MySQL 执行一条 SQL 并打印结果 | `[database]` extras |
 
-> 未安装对应 extras 时，`excel` / `convert` / `md2html` / `data` / `plot` / `db` 子命令会提示安装命令，不影响其他子命令。
+> 未安装对应 extras 时，`excel` / `convert` / `md2html` / `data` / `plot` / `report` / `db` 子命令会提示安装命令，不影响其他子命令。
 > `mail send` 与 `db query` 的密码可用 `--password` 传入，或读环境变量 `WEI_DATA_SHU_MAIL_PASSWORD` / `WEI_DATA_SHU_DB_PASSWORD`（避免写进 shell 历史）。
 
 ### 1.1 password — 密码生成
@@ -202,16 +210,42 @@ wei-data-shu table data.csv             # CSV -> Markdown 表格
 wei-data-shu table report.md -i 1       # 取文档里的第 2 个表格
 ```
 
-### 1.9 data info — 数据文件速览（需要 `[analysis]`）
+### 1.9 data — 数据速览、统计与导出（需要 `[analysis]`）
 
-行列数、每列非空 / 缺失个数、列类型，以及前若干行预览。
+`data` 有三个子命令，输入都支持 `.csv` / `.tsv` / `.txt` / `.json` / `.xlsx`。
+
+**data info** — 行列数、每列非空 / 缺失个数、列类型，以及前若干行预览：
 
 ```bash
 wei-data-shu data info sales.csv        # 摘要 + 前 5 行
 wei-data-shu data info sales.csv -n 0   # 只看摘要
 ```
 
-支持 `.csv` / `.tsv` / `.txt` / `.json` / `.xlsx`。
+**data describe** — 数值列的描述统计（数量 / 均值 / 标准差 / 分位 / 偏度 / 峰度 / 缺失率）：
+
+```bash
+wei-data-shu data describe sales.csv                 # 全部数值列
+wei-data-shu data describe sales.csv -c 销售额,成本   # 只看指定列（逗号分隔）
+```
+
+**data export** — 按输出扩展名转存为 `.csv` / `.tsv` / `.json` / `.xlsx`：
+
+```bash
+wei-data-shu data export sales.csv -o sales.xlsx
+wei-data-shu data export sales.csv -o clean.csv
+```
+
+返回码：成功为 `0`；缺依赖、列不存在或目标格式不支持时为 `1`。
+
+**data fetch** — 从 HTTP(S) 拉取数据并转存为本地文件：
+
+```bash
+wei-data-shu data fetch https://example.com/api/sales -o sales.csv --format json
+wei-data-shu data fetch https://example.com/export.csv -o sales.xlsx
+```
+
+格式按 `--format` > URL 后缀 > `Content-Type` 推断，支持 `json` / `csv` / `tsv` / `xlsx`；
+`--timeout`（默认 10 秒）控制请求超时。下载或解析失败时输出「拉取失败」并以 `1` 退出。
 
 ### 1.10 plot — 绘图（需要 `[analysis]`）
 
@@ -231,11 +265,31 @@ wei-data-shu mail send --host smtp.qq.com --user me@qq.com \
   --to boss@corp.com --subject "日报" --body "见附件" -a report.xlsx
 
 wei-data-shu mail send --host smtp.qq.com --user me@qq.com \
-  --to boss@corp.com --subject "日报" --body-file report.html --html
+  --to boss@corp.com --cc team@corp.com --bcc audit@corp.com \
+  --subject "日报" --body-file report.html --html
 ```
 
 密码建议放环境变量 `WEI_DATA_SHU_MAIL_PASSWORD`；`--dry-run` 只组装并校验（含附件存在性）而不发送。
-返回码：发送成功为 `0`；缺密码、缺正文、附件不存在或发送失败为 `1`。
+`--cc` / `--bcc` 可重复传入；`--timeout`（默认 30 秒）与 `--retries`（默认 2 次）控制 SMTP 超时与重试。
+`--to-file` 可重复，支持 `.csv` / `.tsv` / `.txt` / `.json` 名单（有 `email` / `邮箱` 列时取该列，否则取第一列）：
+
+```bash
+wei-data-shu mail send --host smtp.qq.com --user me@qq.com --to-file team.csv \
+  --subject "日报" --body-file report.html --html
+```
+
+逐人发送（每人一封，标题 / 正文支持 `{{name}}` 等名单字段）：
+
+```bash
+wei-data-shu mail bulk --host smtp.qq.com --user me@qq.com -f team.csv \
+  --subject "{{name}} 的日报" --body-file template.txt --html-file template.html --delay 0.5
+```
+
+- `--dry-run` 只渲染并列出「收件人 | 标题」，不发送；
+- `--stop-on-error` 首错即停（默认继续，最后汇总成功 / 失败数量，存在失败时退出码为 `1`）；
+- 名单列会原样保留，例如 `email,name,dept` 可在模板里用 `{{name}}`、`{{dept}}`。
+
+返回码：发送成功为 `0`；缺密码、缺正文、缺收件人、名单文件不合法、附件不存在或发送失败为 `1`。
 
 ### 1.12 db query — 执行 MySQL 查询
 
@@ -247,9 +301,77 @@ wei-data-shu db query --user root --database shop --sql "SELECT 1" -f json
 密码建议放环境变量 `WEI_DATA_SHU_DB_PASSWORD`；`-f` 可选 `table`（默认，等宽对齐）/ `csv` / `json`。
 查询结果为空时输出 `(0 行)`，查询失败输出错误并以 `1` 退出。
 
+### 1.13 report — 一键生成报告
+
+读一个数据文件，按需附上描述统计、图表与明细表，直接产出报告：
+
+```bash
+# 最简：只把数据前 10 行放进 Markdown
+wei-data-shu report sales.csv -o report.md --table
+
+# 统计 + 图表 + 明细表 + 页脚
+wei-data-shu report sales.csv -o 月报.html \
+  --title "月度销售报告" \
+  --describe \
+  --chart 月份:销售额 \
+  --chart 渠道::pie \
+  --table 5 \
+  --note "数据来源：业务库"
+```
+
+- `-o` 按后缀决定格式：`.html`（注入报表样式）/ `.md` / `.docx` / `.pptx`
+- `--chart X:Y[:KIND]` 可重复；`KIND` 默认 `line`，另有 `bar` / `hist` / `box` / `scatter` / `pie` / `heatmap`
+  - `月份:销售额:bar`：按 X 分组画 Y
+  - `渠道::pie`：只要分类列（Y 留空）
+  - 不写 `X` 时按数值列自动画（如 `::line` 等价于全部数值列折线）
+- `--table [ROWS]` 附前 N 行明细，只写 `--table` 时默认 10 行
+- `--note` 追加页脚备注（数据口径、来源）
+
+返回码：成功为 `0`；依赖缺失、列不存在、图表参数不完整或输出格式不支持为 `1`。
+
+生成后直接发送（`--mail`）：
+
+```bash
+wei-data-shu report sales.csv -o 月报.html --describe --chart 月份:销售额 \
+  --mail \
+  --mail-host smtp.qq.com --mail-user me@qq.com \
+  --mail-to boss@corp.com --mail-to-file team.csv --mail-cc audit@corp.com
+```
+
+- 密码用 `--mail-password` 或环境变量 `WEI_DATA_SHU_MAIL_PASSWORD`；标题默认「报告标题 - 日期」，可用 `--mail-subject` 覆盖；
+- 输出为 `.html` 时以整页 HTML 作正文，并附带报告文件；其他格式以纯文本正文 + 附件发送。
+
+### 1.14 schedule — 生成定时任务命令
+
+本库不内置守护进程；`schedule` 把一条命令转成 crontab / Windows 计划任务的写法，复制过去即可：
+
+```bash
+# 每天 08:30 执行（同时输出 cron 与 schtasks 两种写法）
+wei-data-shu schedule --daily 08:30 -- wei-data-shu report sales.csv -o 月报.html
+
+# 直接用 cron 表达式（仅 Linux / macOS）
+wei-data-shu schedule --cron "*/15 * * * *" -- wei-data-shu data fetch https://example.com/api -o data.csv
+```
+
+输出示例：
+
+```text
+# Linux / macOS：crontab -e 追加下面一行
+30 8 * * * cd '/path/to/workdir' && wei-data-shu report sales.csv -o 月报.html
+
+# Windows：任务计划程序（/F 覆盖同名任务，可重复执行）
+schtasks /Create /SC DAILY /ST 08:30 /TN "wei-data-shu" /TR "cmd /c cd /d ""C:\path\to\workdir"" && wei-data-shu report sales.csv -o 月报.html" /F
+```
+
+`--cwd` 指定执行目录（默认当前目录），`--name` 指定 Windows 任务名；时间格式错误或缺少命令时退出码为 `1`。
+
 ---
 
-## 2. MySQLDatabase（数据库）
+## 2. 数据库（MySQL / SQLite）
+
+### MySQLDatabase — 连接 MySQL
+
+需要安装可选依赖：`pip install wei-data-shu[database]`
 
 ### 基本 CRUD
 
@@ -313,6 +435,62 @@ except MySQLDatabaseError as exc:
 ```
 
 > 说明：查询失败会抛异常；查询成功但结果为空时返回 `[]`，可放心区分"无数据"与"出错了"。
+
+### SQLiteDatabase — 零配置本地库
+
+标准库 `sqlite3` 封装，**不需要任何 extras**；接口与 `MySQLDatabase` 对齐，额外提供 `tables()` 与 `execute_script()`。
+
+```python
+from wei_data_shu.database import SQLiteDatabase, SQLiteDatabaseError
+
+# 文件库；传 ":memory:" 则是内存库（默认）
+with SQLiteDatabase("shop.db") as db:
+    db.execute_query("CREATE TABLE IF NOT EXISTS users (id INTEGER PRIMARY KEY, name TEXT)")
+
+    # 单条插入（参数用 tuple / dict）
+    db.execute_query("INSERT INTO users (name) VALUES (?)", ("张三",))
+
+    # 批量插入：params 传 list 时自动 executemany
+    db.execute_query("INSERT INTO users (name) VALUES (?)", [("李四",), ("王五",)])
+
+    # 查询：默认元组行，dictionary=True 返回 dict 行
+    print(db.fetch_query("SELECT name FROM users ORDER BY id", dictionary=True))
+    print(db.tables())   # ['users']
+```
+
+- 文件路径的父目录必须已存在，否则抛 `FileNotFoundError`（避免悄悄写错位置）；
+- 失败统一抛 `SQLiteDatabaseError`，写操作出错会自动 rollback；
+- `execute_script("CREATE ...; INSERT ...;")` 可一次执行多语句（建表 / 初始化数据）；
+- `connect()` 可在 `close()` 后重新打开连接；
+- 需要 DataFrame 时：`pd.DataFrame(db.fetch_query("SELECT * FROM users", dictionary=True))`。
+
+### PostgresDatabase — 连接 PostgreSQL
+
+需要安装可选依赖：`pip install wei-data-shu[postgres]`（psycopg 3）。接口与 MySQL / SQLite 对齐：
+
+```python
+from wei_data_shu.database import PostgresDatabase, PostgresDatabaseError
+
+config = {
+    "host": "127.0.0.1",
+    "port": 5432,
+    "user": "postgres",
+    "password": "your_password",
+    "dbname": "shop",
+}
+
+try:
+    with PostgresDatabase(config) as db:
+        db.execute_query("INSERT INTO users (name) VALUES (%s)", ("张三",))
+        db.execute_query("INSERT INTO users (name) VALUES (%s)", [("李四",), ("王五",)])  # list → executemany
+        print(db.fetch_query("SELECT * FROM users", dictionary=True))
+        print(db.tables())   # public schema 下的表名
+except PostgresDatabaseError as exc:
+    print("数据库操作失败:", exc)
+```
+
+> 缺少 `psycopg` 时构造函数抛 `ImportError` 并提示 `pip install wei-data-shu[postgres]`；
+> `import wei_data_shu.database` 本身不受影响（惰性加载）。
 
 ---
 
@@ -464,7 +642,32 @@ print(sheets)
 
 `run_macro()` 需要安装 Microsoft Excel 和 `xlwings`，并默认在本次会话中启用宏。`macro_security="default"` 使用 Excel 当前界面设置，`macro_security="disable"` 强制禁用宏。宏安全级别不会写入系统设置。
 
-### 3.7 完整流水线示例
+### 3.7 插入原生图表与图片
+
+```python
+from wei_data_shu.analysis import figure_bytes, plot_line
+from wei_data_shu.excel import ExcelManager
+
+with ExcelManager("report.xlsx") as wb:
+    wb.write_sheet("报表", [["月份", "销量"], ["1月", 120], ["2月", 150]])
+
+    # 原生图表：在 Excel 里可编辑、跟随数据变化
+    wb.add_chart(
+        "报表",
+        "bar",              # bar / line / pie
+        "B1:B3",            # 数据区域（含系列名行）
+        title="销量",
+        categories_range="A2:A3",
+        anchor="D2",
+    )
+
+    # 图片：本地文件或图片字节（例如 analysis.figure_bytes(fig)）
+    wb.add_image("报表", figure_bytes(plot_line(df, x="月份", y="销量")), anchor="H2")
+```
+
+`data_range` / `categories_range` 用工作表内的 A1 区域表示；`anchor` 是左上角单元格，`add_image` 还可传 `width` / `height`（像素）缩放。
+
+### 3.8 完整流水线示例
 
 ```python
 from pathlib import Path
@@ -488,6 +691,43 @@ op.split_table()
 # 4. 转 CSV
 csv_file = op.convert_to_csv()
 ```
+
+### 3.9 报表排版（冻结 / 筛选 / 条件格式 / 打印）
+
+写入数据后，用这几个方法把工作表收拾成能直接交付的样子：
+
+```python
+from wei_data_shu.excel import ExcelManager
+
+with ExcelManager("月报.xlsx") as wb:
+    wb.write_sheet("销售", [
+        ["月份", "销售额", "完成率"],
+        ["1月", 100, 0.82],
+        ["2月", 150, 0.95],
+        ["3月", 120, 0.88],
+    ])
+
+    wb.freeze_panes("销售", rows=1)            # 冻结首行；rows=0, cols=0 取消
+    wb.auto_filter("销售")                      # 自动筛选（省略区域时覆盖数据范围）
+    wb.conditional_formatting("销售", "B2:B4", kind="data_bar")             # 数据条
+    wb.conditional_formatting("销售", "B2:B4", kind="greater_than", value=140)  # 命中染红
+    wb.conditional_formatting("销售", "C2:C4", kind="color_scale")          # 三色阶
+    wb.conditional_formatting("销售", "A2:A4", kind="duplicate")           # 重复值
+    wb.conditional_formatting("销售", "B2:B4", kind="top", rank=3)         # 前 3 名
+
+    wb.print_setup(
+        "销售",
+        orientation="landscape",
+        paper_size="A4",
+        repeat_rows="1:1",          # 每页重复首行
+        margins={"left": 0.3, "right": 0.3},
+    )
+```
+
+- `conditional_formatting` 的 `kind` 支持 `color_scale` / `data_bar` / `greater_than` / `less_than` / `equal` / `duplicate` / `top` / `bottom`；
+  比较类需要 `value`，`top` / `bottom` 可用 `rank`（默认 10），命中样式可用 `fill` / `font_color` 调整；
+- `print_setup` 支持 `A3` / `A4` / `A5` / `LETTER` / `LEGAL`，`fit_width=1` 表示按一页宽缩放；
+- 工作表不存在、参数不合法时抛 `ValueError`，不会静默跳过。
 
 ---
 
@@ -534,6 +774,14 @@ email_reporter.send_daily_report("HTML 日报", html_content=html)
 ### 发送带附件的邮件
 
 ```python
+# 写法一：直接给完整路径（推荐）
+email_reporter.set_email_content(
+    subject="带附件的报表",
+    body="详见附件。",
+    file_paths=["./attachments/report.xlsx"],
+)
+
+# 写法二：目录 + 文件名（与旧版兼容，两者长度必须一致）
 email_reporter.set_email_content(
     subject="带附件的报表",
     body="详见附件。",
@@ -542,6 +790,68 @@ email_reporter.set_email_content(
 )
 email_reporter.send_email()
 ```
+
+### 抄送、密送与超时重试
+
+```python
+reporter = DailyEmailReport(
+    "smtp.example.com",
+    465,
+    "me@example.com",
+    "password",
+    timeout=30.0,   # SMTP 超时（秒）
+    retries=2,      # 瞬时失败重试次数，退避 2s / 4s
+)
+reporter.add_receiver("boss@example.com")
+reporter.add_cc("team@example.com")   # 出现在邮件头 Cc
+reporter.add_bcc("audit@example.com")  # 只投递，不写进邮件头
+reporter.set_email_content(
+    subject="日报",
+    body="纯文本版本",              # 不支持 HTML 的客户端显示这版
+    html_body="<h1>日报</h1>",      # 支持 HTML 的客户端显示这版
+)
+reporter.send_email()
+```
+
+### 名单文件批量收件人
+
+```python
+from wei_data_shu.mail import DailyEmailReport, read_recipients
+
+# 单独读取名单（自动去重；空行与 # 注释跳过；非法邮箱直接报错）
+addresses = read_recipients("team.csv")     # 也支持 .tsv / .txt / .json
+
+reporter = DailyEmailReport("smtp.example.com", 465, "me@example.com", "password")
+reporter.add_receivers_from_file("team.csv")   # 等价于逐个 add_receiver
+```
+
+名单格式：`.txt` 一行一个邮箱；`.csv` / `.tsv` 有 `email` / `邮箱` 列时取该列，否则取第一列；
+`.json` 支持字符串数组或对象数组（`email` / `邮箱` 字段）。
+
+### 逐人模板群发
+
+名单里除邮箱外的列（如 `name`、`dept`）会保留，可在标题 / 正文里用 `{{name}}` 引用：
+
+```python
+from wei_data_shu.mail import DailyEmailReport, read_recipient_records, render_template
+
+records = read_recipient_records("team.csv")   # [{'email': ..., 'name': ...}, ...]
+print(render_template("{{name}} 的日报", records[0]))   # 张三 的日报
+
+reporter = DailyEmailReport("smtp.example.com", 465, "me@example.com", "password")
+summary = reporter.send_bulk(
+    records,
+    subject="{{name}} 的日报",
+    body="你好 {{name}}，附件是今天的报表。",
+    html_body="<h1>{{name}} 的日报</h1>",
+    delay=0.5,            # 每封之间等待（秒），避免被限流
+)
+print(summary)   # {'sent': [...], 'failed': [...]}
+```
+
+- 每条记录单独一封，收件人不会互相看到；
+- 单封失败默认继续，结果里给出失败邮箱与原因；`stop_on_error=True` 首错即停；
+- `{{缺失变量}}` 渲染为空串，`<style>{...}</style>` 这类 CSS 大括号不受影响。
 
 ### 错误处理
 
@@ -579,6 +889,10 @@ yesterday = DateFormat(interval_day=1, timeclass="date").get_timeparameter(Forma
 now = DateFormat(interval_day=0, timeclass="time").get_timeparameter(Format="%H:%M")
 print(now)    # 14:30
 
+# 省略 Format 时的默认格式：date -> %Y%m%d，time -> %H%M
+day = DateFormat(interval_day=0, timeclass="date").get_timeparameter()   # 20260317
+hm = DateFormat(interval_day=0, timeclass="time").get_timeparameter()    # 1430
+
 # 当前时间戳
 ts = DateFormat(interval_day=0, timeclass="timestamp").get_timeparameter()
 print(ts)     # time.struct_time(...)
@@ -587,6 +901,9 @@ print(ts)     # time.struct_time(...)
 dt = DateFormat(interval_day=0, timeclass="datetime").get_timeparameter()
 print(dt)     # datetime.datetime(...)
 ```
+
+> 显式传入的 `Format` 一律照用，不会被静默改写（0.11.0 之前 `timeclass="time"` 会把
+> `%Y%m%d` 偷偷换成 `%H%M`）。
 
 ### 标准化 DataFrame 中的日期列
 
@@ -624,10 +941,13 @@ print(result)  # "苹果","香蕉","橘子"
 ```python
 from wei_data_shu.text import StringBaba
 
+# 输入可以是多行文本，也可以是字符串列表
 items = ["苹果手机", "香蕉牛奶", "橘子汽水", "笔记本"]
 filtered = StringBaba(items).filter_string_list(["手机", "汽水"])
 print(filtered)  # ['苹果手机', '橘子汽水']
 ```
+
+> `filter_string_list` 按「一项一行」匹配：多行文本按行切分，列表按元素匹配；空行自动忽略。
 
 ---
 
@@ -731,6 +1051,9 @@ print(predictions)
 
 ## 9. FileManagement（文件管理）
 
+> 本域的结果通过 `logging`（logger 名 `wei_data_shu.files.manager`）汇报，不向 stdout 打印；
+> 需要看到日志时调用方自行 `logging.basicConfig(level=logging.INFO)`。
+
 ### 查找最新文件夹
 
 ```python
@@ -740,6 +1063,9 @@ latest = FileManagement().find_latest_folder("./backups")
 if latest:
     print(f"最新文件夹: {latest}")
 ```
+
+> 「最新」按创建时间比较：Windows 用创建时间，macOS/BSD 用 `st_birthtime`，
+> Linux 无创建时间时退回最后修改时间（POSIX 的 ctime 是 inode 变更时间，不能代表创建）。
 
 ### 复制文件
 
@@ -764,9 +1090,11 @@ fm.copy_files(
 ### 删除文件 / 文件夹
 
 ```python
-fm.delete_folder_or_file("./temp/old_data.xlsx")
-fm.delete_folder_or_file("./temp/archive")  # 递归删除目录
+fm.delete_folder_or_file("./temp/old_data.xlsx")   # True / False
+fm.delete_folder_or_file("./temp/archive")         # 递归删除目录
 ```
+
+> 返回 `True` 表示已删除；路径不存在或删除失败返回 `False` 并记录一条 warning（不抛异常）。
 
 ### 创建文件夹
 
@@ -778,7 +1106,7 @@ fm.create_new_folder("./output/reports/2026")
 
 ## 10. ChatBot（AI 对话）
 
-通过 Ollama API 接入本地大语言模型，支持流式输出和聊天记录持久化。
+通过 Ollama API 接入本地大语言模型，支持流式输出、聊天记录持久化、超时与有限重试。
 
 ```python
 from wei_data_shu.ai import ChatBot
@@ -788,6 +1116,9 @@ bot = ChatBot(
     model="llama3.2",
     messages_file="messages.toml",       # 初始系统提示
     history_file="chat_history.toml",    # 聊天记录自动保存
+    timeout=60.0,                        # 单次请求超时（秒）
+    retries=1,                           # 瞬时失败重试次数
+    on_token=print,                      # 流式片段回调；不传则不打印
 )
 
 # 流式对话
@@ -799,8 +1130,12 @@ while True:
     if user_input.lower() == "new":
         bot.start_new_chat()
         continue
-    bot.send_message(user_input, stream=True)
+    answer = bot.send_message(user_input, stream=True)   # 返回完整回复文本
 ```
+
+> 回复本体会交给 `on_token` 回调，库自身不再直接 `print`；需要终端实时输出时传 `on_token=print`，
+> 嵌进 GUI / Web 时改为推送到前端即可。失败默认记日志并返回 `None`，传 `raise_on_error=True`
+> 则抛 `ChatBotError`；`messages.toml` 结构不合法时也会抛 `ChatBotError`。
 
 参数说明：
 
@@ -810,7 +1145,19 @@ while True:
 | `model` | `llama3.2` | 使用的模型名称 |
 | `messages_file` | `messages.toml` | 初始消息配置文件（TOML 格式） |
 | `history_file` | `chat_history.toml` | 聊天历史自动保存路径 |
-| `stream` | `True` | 是否启用流式输出 |
+| `timeout` | `60.0` | 单次请求超时（秒） |
+| `retries` | `1` | 连接失败 / 5xx 时的重试次数 |
+| `on_token` | `None` | 流式片段回调，例如 `print` |
+| `raise_on_error` | `False` | 失败时抛 `ChatBotError` 而不是返回 `None` |
+| `stream` | `True` | `send_message` 的参数，是否启用流式输出 |
+
+配好的初始消息文件形如：
+
+```toml
+[[messages]]
+role = "system"
+content = "你是一个简洁的中文助手。"
+```
 
 ---
 
@@ -818,9 +1165,11 @@ while True:
 
 ### 函数计时器
 
-用装饰器测量函数执行时间：
+用装饰器测量函数执行时间；耗时写入日志（`logging`），被装饰函数的返回值保持不变，
+需要读数时取包装函数的 `last_elapsed`：
 
 ```python
+import logging
 from wei_data_shu.utils import fn_timer
 
 @fn_timer
@@ -829,8 +1178,18 @@ def build_report():
     time.sleep(0.5)
     return "done"
 
-result, elapsed = build_report()
-print(f"耗时: {elapsed:.2f} 秒")  # Total time running build_report: 0.50 seconds
+result = build_report()                 # "done"
+print(f"耗时: {build_report.last_elapsed:.2f} 秒")
+# 日志：Total time running build_report: 0.50 seconds
+
+@fn_timer(log_level=logging.DEBUG)      # 自定义日志级别
+def quiet_task():
+    return 42
+
+async def fetch():                      # 异步函数同样支持
+    ...
+
+fetch = fn_timer(fetch)
 ```
 
 ### 密码生成
@@ -905,13 +1264,20 @@ with open("data.csv", encoding=bom_tolerant_encoding("utf-8")) as handle:
 ### 12.1 通用数据读取
 
 ```python
-from wei_data_shu.analysis import read_csv, read_json, read_excel, read_any
+from wei_data_shu.analysis import read_any, read_csv, read_excel, read_json, read_url
 
 df_csv = read_csv("sales.csv")                      # CSV / TSV / TXT
 df_json = read_json("data.json")                    # JSON 数组 / 对象列表
 df_xls = read_excel("sales.xlsx", sheet_name="6月") # Excel 指定工作表
 df_any = read_any("data.json")                      # 按扩展名自动分发（csv/json/xlsx）
+
+# 直接读 URL：格式按 format > URL 后缀 > Content-Type 推断
+df_remote = read_url("https://example.com/api/sales", params={"month": "2026-12"}, timeout=10)
+df_remote = read_url("https://example.com/export.csv", encoding="gbk")
 ```
+
+> `read_url` 支持 `json` / `csv` / `tsv` / `xlsx`，失败统一抛 `ValueError`（含「下载失败」或「请显式传 format」提示）；
+> 不传 `format` 时先看 URL 后缀，再看响应 `Content-Type`。
 
 ### 12.2 DataCleaner — 链式数据清洗
 
@@ -1007,13 +1373,100 @@ resolve_font_path()                            # 返回字体文件路径（如 
 
 需要字体文件的场景（例如 `TextAnalysis.plot_wordclouds` 生成词云）会自动调用 `resolve_font_path()`，不再硬编码 Windows 路径，因此在 macOS / Linux 上同样可用。
 
+### 12.6 描述统计与相关性
+
+```python
+from wei_data_shu.analysis import correlation, describe
+
+summary = describe(df)                      # 数值列：数量/均值/标准差/分位/偏度/峰度/缺失率
+summary = describe(df, columns=["销售额"])   # 只看指定列（含非数值列时会被忽略）
+
+corr = correlation(df)                      # pearson（默认）
+corr = correlation(df, method="spearman")   # spearman / kendall
+```
+
+- `describe` 返回以「列名」为索引、中文统计项为列的 DataFrame；没有数值列时抛 `ValueError`。
+- `correlation` 至少需要两个数值列，结果按 4 位小数取整（`round_to=None` 保留全精度）。
+- 假设检验（t 检验 / 卡方 / ANOVA）需要 `scipy`，暂不内置。
+
+### 12.7 透视表与抽样
+
+```python
+from wei_data_shu.analysis import pivot, sample
+
+# 透视表：按渠道汇总销售额（sum / mean / count ...）
+table = pivot(df, index="渠道", values="销售额", aggfunc="sum")
+
+# 随机抽样
+part = sample(df, n=100, random_state=42)          # 按条数
+part = sample(df, frac=0.1, random_state=42)       # 按比例
+part = sample(df, n=100, stratify="渠道")           # 分层：按各组占比分配条数
+part = sample(df, n=100, stratify=labels)          # 也可传与行数等长的分层标签
+```
+
+### 12.8 数据导出与图表字节
+
+```python
+from wei_data_shu.analysis import figure_bytes, plot_line, write_any, write_excel
+
+write_csv(df, "sales.csv")                      # utf-8-sig，Excel 双击不乱码
+write_json(df, "sales.json")                    # 默认 records，中文不转义
+write_excel(df, "sales.xlsx", sheet_name="明细")
+write_excel({"明细": df, "汇总": summary}, "report.xlsx")   # 一次写多张表
+write_any(df, "sales.xlsx")                     # 按扩展名分派：csv / tsv / txt / json / xlsx
+
+png = figure_bytes(plot_line(df, x="日期", y="销售额"))  # 图表转成 PNG 字节，免落盘
+```
+
+### 12.9 把图直接放进文档
+
+```python
+from wei_data_shu.analysis import plot_line
+from wei_data_shu.docs import Document
+
+doc = (
+    Document(title="月度报告")
+    .add_heading("销售趋势", 2)
+    .add_figure(plot_line(df, x="日期", y="销售额"), caption="销售额趋势")
+)
+doc.save("report.docx")     # 也支持 .pptx / .md / .html
+```
+
+`add_figure` 接受任何带 `savefig` 的对象（matplotlib `Figure` 即可），默认 150 dpi、PNG 编码；
+Markdown / HTML 渲染为 data URI（单文件自包含），Word / PPT 以字节流插入，不需要临时文件。
+
+### 12.10 假设检验
+
+需要安装：`pip install "wei-data-shu[stats]"`（scipy）。所有函数返回字典，含
+`检验` / `统计量` / `p值` / `显著` / `alpha` / `结论`。
+
+```python
+from wei_data_shu.analysis import anova, chi_square, normality_test, t_test
+
+# 两组均值比较（equal_var=False 用 Welch）
+print(t_test(df, value="销售额", by="渠道", equal_var=False))
+
+# 三组及以上均值比较
+print(anova(df, value="销售额", by="地区"))
+
+# 两个分类变量的独立性
+print(chi_square(df, row="性别", column="偏好"))
+
+# 正态性（显著=True 表示拒绝正态性假设）
+print(normality_test(df, column="销售额"))
+```
+
+- 返回示例：`{'检验': '独立样本 t 检验', '统计量': -4.21, 'p值': 0.0003, '显著': True, ...}`；
+- 结论基于 `alpha=0.05`，可用 `alpha=` 调整；
+- 分组不足、列不是数值、列不存在等情况直接抛 `ValueError` / `KeyError`，不静默返回。
+
 ---
 
 ## 13. docs 文档读写与互转
 
 Markdown 读写与 HTML 片段预览零第三方依赖；Word / PowerPoint / Excel 来源需要
 `pip install wei-data-shu[docs]`。所有格式共享一套 `Document` 中间模型：
-`md` / `docx` / `pptx` 可读可写，`xlsx` 只作读取来源。
+`md` / `docx` / `pptx` / `html` 可写，`md` / `docx` / `pptx` / `xlsx` 可读，`xlsx` 只作读取来源。
 
 ### 13.1 一行式 API
 
@@ -1060,7 +1513,7 @@ document = (
     .add_page_break()
 )
 
-document.save("report.docx")   # 按扩展名自动选择后端：.md / .docx / .pptx
+document.save("report.docx")   # 按扩展名自动选择后端：.md / .docx / .pptx / .html
 document.to_markdown()         # 渲染为 Markdown 文本
 Document.open("report.docx")   # 按扩展名读回
 ```
@@ -1075,6 +1528,7 @@ from wei_data_shu.docs import convert, read_xlsx
 convert("report.md", "report.docx")     # Markdown -> Word
 convert("report.docx", "outline.pptx")  # Word -> PowerPoint
 convert("outline.pptx", "outline.md")   # PowerPoint -> Markdown
+convert("report.md", "report.html")     # 任意格式 -> 完整 HTML 页面
 
 # Excel 工作簿作为来源：整本读入（一个工作表一页），需要 openpyxl（[docs] extras）
 convert("sales.xlsx", "sales.docx")
@@ -1084,7 +1538,7 @@ document = read_xlsx("sales.xlsx")      # 也可直接读成 Document
 规则说明：
 
 - 源后缀支持 `.md` / `.markdown` / `.docx` / `.pptx` / `.xlsx` / `.xlsm`
-- 目标后缀支持 `.md` / `.markdown` / `.docx` / `.pptx`，其他后缀抛 `ValueError`
+- 目标后缀支持 `.md` / `.markdown` / `.docx` / `.pptx` / `.html` / `.htm`，其他后缀抛 `ValueError`
 - `xlsx` 只能作为来源，作为转换目标时抛 `ValueError` 并说明原因
 - `overwrite=False` 且目标已存在时抛 `FileExistsError`
 - PPT 按「一级 / 二级标题」分页，更深的标题保留在页内正文
@@ -1160,6 +1614,71 @@ document.to_markdown()  # 或者要 Markdown 文本
 `_repr_html_` 与 `_repr_markdown_` 同时存在时，Jupyter 优先使用 `_repr_html_`。HTML 渲染会转义所有文本与属性值，文档中的 `<script>` 等内容不会被当作标签执行；需要嵌入自定义页面时可直接调用 `render_html(document)`。
 
 `wei_data_shu.analysis` 的绘图函数返回 `matplotlib.figure.Figure`，在 notebook 中作为单元格最后一个表达式即自动内联显示，无需调用 `plt.show()`；`show=True` 在 Jupyter 中也不会阻塞。
+
+### 13.8 图表内嵌与 HTML 输出
+
+```python
+from wei_data_shu.analysis import plot_line
+from wei_data_shu.docs import Document, render_html_page
+
+document = (
+    Document(title="月度报告")
+    .add_heading("销售趋势", 2)
+    .add_figure(plot_line(df, x="月份", y="销售额"), caption="销售额趋势")
+)
+
+document.save("report.html")     # 完整网页（内嵌图片，单文件自包含）
+document.save("report.docx")     # Word 里同样是一张内嵌图片
+document.save("report.pptx")     # PPT 里作为图片形状插入
+render_html_page(document)       # 返回完整 HTML 文本（含 <!DOCTYPE html>）
+```
+
+- `add_figure(figure, caption=None, dpi=150, image_format="png")` 接受任何带 `savefig` 的对象，不生成临时文件；
+- 需要原始字节时用 `analysis.figure_bytes(fig)`；
+- Markdown 渲染为 `data:image/png;base64,...` 的 data URI，方便单文件交付；
+- Word / PowerPoint 用 `io.BytesIO` 直接插入，尺寸沿用各自的默认宽度。
+
+### 13.9 报表模板 Report
+
+`Report` 是 `Document` 之上的报表外壳：指标卡、分节、图表、表格、备注都按报表习惯排好，
+导出 HTML 时自动注入内置样式（`DEFAULT_CSS`），也可用 `css=` 换成自己的样式。
+
+```python
+from wei_data_shu.analysis import describe, plot_line
+from wei_data_shu.docs import Report
+
+report = (
+    Report("月度销售报告", subtitle="数据截至 2026-12-03")
+    .add_metrics({"销售额": 12580, "订单数": 320, "客单价": 39.31})
+    .add_section(
+        "销售趋势",
+        text="本月环比 +12%，主要来自电商渠道。",
+        chart=plot_line(df, x="月份", y="销售额"),
+        caption="销售额趋势",
+    )
+    .add_table(describe(df).reset_index(), title="描述统计")
+    .add_bullets(["电商同比 +12%", "门店同比 +3%"], title="结论")
+    .add_note("数据来源：业务库；统计口径为自然月。")
+)
+
+report.save("report.html")   # 带样式的单文件网页（图片内嵌）
+report.save("report.docx")   # 同样的内容换 Word 后端
+report.to_markdown()         # 或只取 Markdown 文本
+```
+
+常用方法：
+
+| 方法 | 作用 |
+| --- | --- |
+| `add_metrics(mapping, title=None)` | 「指标 / 数值」两列表；浮点整数自动去掉 `.0` |
+| `add_section(title, text=None, chart=None, caption=None, level=2)` | 一节标题 + 正文 + 图表 |
+| `add_table(data, title=None, level=3)` | 表格（DataFrame / 二维列表 / `describe()` 结果） |
+| `add_bullets(items, title=None)` / `add_note(text)` | 列表 / 引用块备注 |
+| `add(node)` | 逃生口：直接追加任意 `Document` 节点 |
+| `save(path)` / `to_html()` / `to_markdown()` / `to_document()` | 输出 |
+
+对应的命令行版本见 [1.13 `report`](#113-report--一键生成报告)：不写代码也能一次生成同样的报告；
+加 `--mail` 还能生成后直接发邮件（支持 `--mail-to-file` 名单文件）。
 
 ---
 

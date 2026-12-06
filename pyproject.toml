@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "wei-data-shu"
-version = "0.10.0"
+version = "0.18.0"
 description = "wei-data-shu: 面向办公自动化和数据处理的 Python 工具库 | Domain-oriented office automation & data utility toolkit for Python"
 readme = "README.md"
 requires-python = ">=3.10"
@@ -22,6 +22,7 @@ classifiers = [
   "Programming Language :: Python :: 3.12",
   "Programming Language :: Python :: 3.13",
   "Programming Language :: Python :: 3.14",
+  "Programming Language :: Python :: 3.15",
   "Topic :: Office/Business",
   "Topic :: Software Development :: Libraries :: Python Modules",
 ]
@@ -50,6 +51,13 @@ analysis = [
   "jieba",
   "wordcloud",
   "openpyxl>=3.1"
+]
+stats = [
+  "pandas>=2.0",
+  "scipy>=1.10"
+]
+postgres = [
+  "psycopg[binary]>=3.1"
 ]
 excel-client = [
   "xlwings"

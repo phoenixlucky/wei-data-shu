@@ -1,10 +1,35 @@
-"""File management implementation."""
+"""File management implementation.
+
+所有操作通过 ``logging`` 汇报结果，不向 stdout 打印；删除等破坏性操作失败时
+只记录警告并向调用方返回 ``False``，不抛出（保持历史行为）。
+"""
 
 from __future__ import annotations
 
+import logging
 import re
 import shutil
+import sys
 from pathlib import Path
+
+logger = logging.getLogger(__name__)
+
+
+def _created_at(path: Path) -> float:
+    """返回路径的「创建时间」最佳估计（时间戳，单位秒）。
+
+    - macOS / BSD：``st_birthtime`` 就是创建时间；
+    - Windows：``st_ctime`` 即创建时间；
+    - Linux：POSIX 没有可靠的创建时间，``st_ctime`` 是 inode 变更时间，
+      这里退回 ``st_mtime``（最后写入时间），比误用 ctime 更接近用户预期。
+    """
+    stat = path.stat()
+    birth = getattr(stat, "st_birthtime", None)
+    if birth is not None:
+        return float(birth)
+    if sys.platform.startswith("win"):
+        return float(stat.st_ctime)
+    return float(stat.st_mtime)
 
 
 class FileManagement:
@@ -31,9 +56,9 @@ class FileManagement:
             destination_path = dest_path / destination_file
             if source_path.exists():
                 shutil.copy2(str(source_path), str(destination_path))
-                print(f"File {target_file} copied from {source_path} to {destination_path}")
+                logger.info("已复制 %s -> %s", source_path, destination_path)
             else:
-                print(f"Source file {target_file} not found in the latest folder.")
+                logger.warning("源文件 %s 不存在于 %s", target_file, src_path)
 
     def find_latest_folder(self, base_dir: str | Path) -> Path | None:
         base = Path(base_dir)
@@ -42,7 +67,7 @@ class FileManagement:
         folders = [item for item in base.iterdir() if item.is_dir()]
         if not folders:
             return None
-        return max(folders, key=lambda path: path.stat().st_ctime)
+        return max(folders, key=_created_at)
 
     def copy_file_simple(self, source_path: str | Path, destination_path: str | Path) -> None:
         src = Path(source_path)
@@ -52,21 +77,25 @@ class FileManagement:
 
     def create_new_folder(self, folder_name: str | Path) -> None:
         Path(folder_name).mkdir(parents=True, exist_ok=True)
-        print(f"文件夹 '{folder_name}' 创建成功")
+        logger.info("文件夹 '%s' 创建成功", folder_name)
 
-    def delete_folder_or_file(self, path: str | Path) -> None:
+    def delete_folder_or_file(self, path: str | Path) -> bool:
+        """删除文件或文件夹；成功返回 ``True``，路径不存在或失败返回 ``False``。"""
         target = Path(path)
         try:
             if target.is_file():
                 target.unlink()
-                print(f"文件 '{path}' 已删除。")
-            elif target.is_dir():
+                logger.info("文件 '%s' 已删除", path)
+                return True
+            if target.is_dir():
                 shutil.rmtree(str(target))
-                print(f"文件夹 '{path}' 及其内容已删除。")
-            else:
-                print(f"路径 '{path}' 不存在。")
-        except Exception as exc:
-            print(f"删除 '{path}' 时出错: {exc}")
+                logger.info("文件夹 '%s' 及其内容已删除", path)
+                return True
+            logger.warning("路径 '%s' 不存在", path)
+            return False
+        except OSError as exc:
+            logger.warning("删除 '%s' 时出错: %s", path, exc)
+            return False
 
 
 __all__ = ["FileManagement"]

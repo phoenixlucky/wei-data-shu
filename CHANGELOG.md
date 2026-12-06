@@ -9,6 +9,150 @@ The format is based on Keep a Changelog and the project follows Semantic Version
 
 ## [Unreleased]
 
+## [0.18.0] - 2026-12-06
+
+### Changed
+
+- 版本号提升至 `0.18.0`
+- 聚合发布：把 `0.11.0`–`0.17.0` 的全部变更一次性发布到 PyPI（PyPI 上一已发布版本为 `0.10.0`），各版本明细见下方对应小节
+
+## [0.17.0] - 2026-12-03
+
+### Added
+
+- `analysis` 新增假设检验（`[stats]` extra，依赖 scipy）：`t_test()`（含 Welch）、`chi_square()`、`anova()`、`normality_test()`
+- `database` 新增 `PostgresDatabase` / `PostgresDatabaseError`（`[postgres]` extra，psycopg 3），接口与 MySQL / SQLite 对齐
+- `mail` 新增逐人模板群发：`render_template()`（`{{变量}}`）、`read_recipient_records()`、`DailyEmailReport.send_bulk()`
+- CLI 新增 `mail bulk`：按名单每人群发，标题 / 正文支持 `{{name}}` 等字段，`--dry-run` 可预览渲染结果
+- CLI 新增 `schedule`：把一条命令转成 crontab / Windows 计划任务写法（本库不内置守护进程，调度交给系统）
+- 新增测试：`test_analysis_hypothesis.py`、`test_postgres.py`、`test_mail_bulk.py`、`test_cli_bulk_schedule.py`
+
+### Changed
+
+- `pyproject.toml` 新增 `stats`（scipy）与 `postgres`（psycopg）两个 extras
+- 版本号提升至 `0.17.0`
+
+## [0.16.0] - 2026-12-03
+
+### Added
+
+- `ExcelManager` 新增报表排版能力：
+  - `freeze_panes(sheet, rows=1, cols=0)`：冻结首行 / 指定行列，`rows=0, cols=0` 取消冻结
+  - `auto_filter(sheet, cell_range=None)` / `remove_auto_filter(sheet)`：自动筛选，省略区域时覆盖当前数据范围
+  - `conditional_formatting(sheet, range, kind=...)`：三色阶、数据条、`greater_than` / `less_than` / `equal`、重复值、前 / 后 N 名
+  - `print_setup(sheet, orientation=, paper_size=, fit_width=, fit_height=, repeat_rows=, margins=)`：纸张、横纵向、按页宽缩放、重复标题行与页边距
+- 新增测试：`test_excel_report.py`
+
+### Changed
+
+- 版本号提升至 `0.16.0`
+
+## [0.15.0] - 2026-12-03
+
+### Added
+
+- `mail` 新增 `read_recipients()`：从 `.csv` / `.tsv` / `.txt` / `.json` 名单文件读取收件人（自动去重、跳过空行与 `#` 注释、非法邮箱直接报错）
+- `DailyEmailReport.add_receivers_from_file()`：按名单文件批量添加收件人
+- CLI `mail send` 新增 `--to-file`（可重复），`--to` 改为非必填（两者至少给一个）
+- CLI `report` 新增 `--mail`：生成报告后直接发送；`--mail-to` / `--mail-to-file` / `--mail-cc` / `--mail-host` / `--mail-port` / `--mail-user` / `--mail-password` / `--mail-subject`
+  - 输出为 `.html` 时以整页 HTML 作正文，并附带报告文件；其他格式以纯文本正文 + 附件发送
+- 新增测试：`test_mail_recipients.py`、`test_cli_mail_report.py`
+
+### Changed
+
+- 版本号提升至 `0.15.0`
+
+## [0.14.0] - 2026-12-03
+
+### Added
+
+- `database` 新增 `SQLiteDatabase` / `SQLiteDatabaseError`：零第三方依赖（标准库 `sqlite3`），支持 `:memory:`、文件库、参数化查询、批量执行、脚本执行、`tables()` 与 `with` 上下文管理，接口与 `MySQLDatabase` 对齐
+- `analysis` 新增 `read_url()`：把 HTTP(S) 上的 JSON / CSV / TSV / XLSX 拉取为 DataFrame，支持 `params` / `headers` / `timeout` / `encoding`，格式按 `format` > URL 后缀 > `Content-Type` 推断
+- CLI 新增 `data fetch <url> -o <文件>`：下载远程数据并按扩展名转存为 CSV / TSV / JSON / XLSX
+- 新增测试：`test_sqlite.py`、`test_analysis_url.py`、`test_cli_data_fetch.py`
+
+### Changed
+
+- 版本号提升至 `0.14.0`
+
+## [0.13.0] - 2026-12-03
+
+### Added
+
+- `docs` 新增报表模板 `Report`：链式 `add_metrics` / `add_section` / `add_table` / `add_bullets` / `add_note`，可一次保存为 `.html` / `.md` / `.docx` / `.pptx`
+- `Report` 导出 HTML 时注入内置排版样式（`DEFAULT_CSS`：居中卡片、表格描边、图片自适应、打印样式），可用 `css=` 覆盖
+- `render_html_page(..., css=...)`：完整 HTML 页面支持注入样式表
+- CLI 新增 `report` 子命令：读数据 → 描述统计 → 图表 → 明细表 → 页脚备注，一次产出报告
+  - `--describe` 附描述统计表，`--chart X:Y[:KIND]` 可重复加图（line / bar / hist / box / scatter / pie / heatmap）
+  - `--table [ROWS]` 附前 N 行明细（默认 10），`--note` 页脚说明
+- 新增测试：`test_docs_report.py`、`test_cli_report.py`
+
+### Changed
+
+- 版本号提升至 `0.13.0`，CLI 子命令总数更新为 16
+
+## [0.12.0] - 2026-12-03
+
+### Added
+
+- `analysis` 新增统计能力：`describe()`（数量/均值/标准差/分位/偏度/峰度/缺失率）、`correlation()`（pearson / spearman / kendall）、`pivot()`（透视表）、`sample()`（按条数/比例抽样，支持分层）
+- `analysis` 新增导出能力：`write_csv()` / `write_json()` / `write_excel()`（支持 `{工作表名: DataFrame}` 多表）与按扩展名分派的 `write_any()`，CSV 默认带 BOM 便于 Excel 直接打开
+- `analysis.figure_bytes()`：把图表编码成图片字节，免去临时文件
+- `Document.add_figure()`：把 matplotlib Figure 之类带 `savefig` 的对象直接内嵌进文档（md 渲染为 data URI，docx / pptx 用字节流插入，html 为 data URI）
+- `Image` 节点支持内嵌字节（`data`），四处后端统一处理
+- `docs` 新增 `.html` 写出目标：`Document.save("report.html")`、`convert("a.md", "a.html")` 均可直接生成完整页面；新增 `render_html_page()`
+- `ExcelManager` 新增 `add_chart()`（原生 bar / line / pie 图表，可编辑、跟随数据）与 `add_image()`（本地图片或图片字节）
+- CLI 新增 `data describe`（描述统计）与 `data export`（.csv / .tsv / .json / .xlsx 互转）；`convert -o x.html` 可直接产出网页
+- 新增测试：`test_analysis_stats.py`、`test_analysis_export.py`、`test_docs_figures.py`、`test_excel_charts.py`、`test_cli_data_commands.py`
+
+### Changed
+
+- `analysis._deps.require_deps()` 支持懒加载依赖（如 `openpyxl`）：不在导入期加载的依赖改用 `find_spec` 判断，提示信息保持统一
+- `md2html` 子命令改用共享的 `render_html_page()`，与 `convert -o *.html` 输出一致
+- 版本号提升至 `0.12.0`
+
+### Fixed
+
+- `analysis.write_*` 在只有 `[analysis]` extras 的环境下曾把已安装的 `openpyxl` 判为不可用
+
+## [0.11.0] - 2026-12-03
+
+### Added
+
+- CLI 新增 `help` 子命令（`wei-data-shu help`、`wei-data-shu help plot`、`wei-data-shu help excel info`）与 `-V/--version`；主帮助补充每个命令的一句话说明与常用示例
+- `DailyEmailReport` 支持抄送 `add_cc()` / 密送 `add_bcc()`、`timeout` 与指数退避重试（`send_email(timeout=, retries=)`）；`set_email_content(html_body=...)` 可一次给出纯文本 + HTML 两版正文（`multipart/alternative`）
+- `ChatBot` 新增 `timeout` / `retries` / `retry_backoff` / `on_token` / `raise_on_error` 参数与 `ChatBotError`：流式片段交给回调、失败可抛错、`messages.toml` 结构错误给出明确异常
+- `fn_timer` 支持 `async def` 与 `@fn_timer(log_level=...)`，耗时改由 `logging` 输出并挂在 `last_elapsed`
+- `FileManagement.delete_folder_or_file` 返回 `bool`
+- 支持 Python 3.15：`pyproject.toml` 增加 3.15 分类器，CI 矩阵增加 3.15，并打开 `allow-prereleases` 以便预发布版本也能跑
+- 新增 `tests/test_cli_help.py`、`test_ai_chatbot.py`、`test_mail_features.py`、`test_files_features.py`、`test_python_support.py`
+
+### Changed
+
+- `fn_timer` 不再改变被装饰函数的返回值（此前返回 `(result, elapsed)`，现改为读取 `build_report.last_elapsed`）
+- `ChatBot.send_message` 不再直接 `print` 流式输出（改为 `on_token=print`）；失败请求不再把用户消息留在 `self.messages` 历史里
+- `StringBaba` 接受多行文本或字符串列表；`filter_string_list` 按「一项一行」匹配
+- `DateFormat.get_timeparameter()` 省略 `Format` 时按 `timeclass` 取默认值（date `%Y%m%d`、time `%H%M`），显式传入的格式不再被静默改写
+- `FileManagement` 与 `fn_timer` 的输出改走 `logging`；`find_latest_folder` 改用创建时间（Windows `st_ctime`、macOS `st_birthtime`、Linux 退回 `st_mtime`）
+- `excel info` 改走统一依赖守卫，缺 openpyxl 时给出与其他子命令一致的提示
+- CLI `main()` 捕获 `argparse` 的 `SystemExit`，`--help` / `--version` / 参数错误统一以退出码返回
+
+### Fixed
+
+- `StringBaba.filter_string_list` 遍历字符串字符而非行，任意多字符关键字恒返回空列表
+- `FileManagement` 在库内 `print`（0.7.0 起约定改用 `logging`）；`find_latest_folder` 在 POSIX 上误用 inode 变更时间当创建时间
+- `DateFormat(timeclass="time")` 把显式 `%Y%m%d` 静默替换成 `%H%M`
+- `DailyEmailReport` 重复调用 `set_email_content` 会把多份正文叠加进同一封邮件
+- `ChatBot` 无超时、失败静默返回 `None`、初始消息文件结构错误时报 `KeyError` 而非可读异常
+- `fn_timer` 改变函数返回值签名，导致无法与其他装饰器/调用方组合
+
+### Migration Notes
+
+- 依赖 `result, elapsed = f()` 的代码改为 `result = f(); f.last_elapsed`
+- 依赖流式输出自动打印的代码改为 `ChatBot(..., on_token=print)`
+- `mail send -a` 现在按完整路径解析（`-a ./a/b.xlsx` 与原「目录 + 文件名」写法等价）
+- `days` / `timeclass` 等参数名与位置未变，旧调用无需改动
+
 ## [0.10.0] - 2026-09-17
 
 ### Added

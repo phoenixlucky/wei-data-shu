@@ -8,6 +8,7 @@
 
 from __future__ import annotations
 
+import io
 from pathlib import Path
 from typing import Any
 
@@ -116,9 +117,10 @@ def write_pptx(document: Document, path: PathLike) -> Path:
                 continue
 
             if isinstance(node, Image):
-                if node.path and Path(node.path).exists():
+                source = io.BytesIO(node.data) if node.data is not None else node.path
+                if source is not None and (node.data is not None or Path(str(node.path)).exists()):
                     slide.shapes.add_picture(
-                        node.path,
+                        source,
                         Inches(_PICTURE_LEFT_INCHES),
                         Inches(_PICTURE_TOP_INCHES),
                         width=Inches(_PICTURE_WIDTH_INCHES),

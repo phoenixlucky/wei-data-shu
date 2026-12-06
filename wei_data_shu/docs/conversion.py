@@ -1,13 +1,14 @@
 """跨格式文档互转（源：``.md`` / ``.docx`` / ``.pptx`` / ``.xlsx`` / ``.xlsm``）。
 
 任意两个方向都经由中间的 :class:`~wei_data_shu.docs.model.Document` 表示，
-因此新增后端后互转自动可用。``.xlsx`` / ``.xlsm`` 只作为读取来源（整本工作簿
-按工作表读入），不能作为转换目标。
+因此新增后端后互转自动可用。目标是 ``.md`` / ``.docx`` / ``.pptx`` / ``.html``；
+``.xlsx`` / ``.xlsm`` 只作为读取来源（整本工作簿按工作表读入），不能作为转换目标。
 
 Examples:
     >>> from wei_data_shu.docs import convert
     >>> convert("report.md", "report.docx")
     >>> convert("report.docx", "outline.pptx")
+    >>> convert("report.md", "report.html")
     >>> convert("sales.xlsx", "sales.md")
 """
 
@@ -33,7 +34,7 @@ def convert(source: PathLike, target: PathLike, overwrite: bool = True) -> Path:
 
     Args:
         source: 源文档路径，按扩展名自动选择读取后端（``.md`` / ``.docx`` / ``.pptx`` / ``.xlsx`` / ``.xlsm``）。
-        target: 目标文档路径，按扩展名自动选择写入后端（``.md`` / ``.docx`` / ``.pptx``）。
+        target: 目标文档路径，按扩展名自动选择写入后端（``.md`` / ``.docx`` / ``.pptx`` / ``.html``）。
         overwrite: 目标已存在时是否覆盖，``False`` 则抛 ``FileExistsError``。
     """
     src = Path(source)

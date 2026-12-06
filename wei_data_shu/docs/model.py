@@ -17,6 +17,7 @@
 
 from __future__ import annotations
 
+import io
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Iterable, Iterator, Union
@@ -26,10 +27,11 @@ PathLike = Union[str, Path]
 _MARKDOWN_SUFFIXES = {".md", ".markdown"}
 _WORD_SUFFIXES = {".docx"}
 _SLIDES_SUFFIXES = {".pptx"}
+_HTML_SUFFIXES = {".html", ".htm"}
 _EXCEL_SUFFIXES = {".xlsx", ".xlsm"}
 
 READABLE_SUFFIXES = tuple(sorted(_MARKDOWN_SUFFIXES | _WORD_SUFFIXES | _SLIDES_SUFFIXES | _EXCEL_SUFFIXES))
-WRITABLE_SUFFIXES = tuple(sorted(_MARKDOWN_SUFFIXES | _WORD_SUFFIXES | _SLIDES_SUFFIXES))
+WRITABLE_SUFFIXES = tuple(sorted(_MARKDOWN_SUFFIXES | _WORD_SUFFIXES | _SLIDES_SUFFIXES | _HTML_SUFFIXES))
 
 
 @dataclass
@@ -89,14 +91,26 @@ class Table:
 
 @dataclass
 class Image:
-    """图片节点；``caption`` 同时用作 Markdown 的 alt 文本。"""
+    """图片节点：``path`` 指向本地文件，或 ``data`` 内嵌图片字节（二选一）。
+
+    ``data`` 用于把内存中的图表直接写进文档（见 :meth:`Document.add_figure`），
+    四个后端都支持：Markdown 渲染为 data URI，HTML 同理，Word / PPT 用字节流插入。
+    """
 
     path: str | None = None
     caption: str | None = None
+    data: bytes | None = None
+    image_format: str = "png"
 
     def __post_init__(self) -> None:
         if self.path is not None:
             self.path = str(self.path)
+        if self.data is not None:
+            if not isinstance(self.data, (bytes, bytearray)):
+                raise TypeError("Image.data 必须是 bytes")
+            self.data = bytes(self.data)
+        if self.path is None and self.data is None:
+            raise ValueError("Image 需要 path 或 data 之一")
 
 
 @dataclass
@@ -130,7 +144,7 @@ def format_suffix(path: PathLike) -> str:
 
 
 def save_document(document: "Document", path: PathLike) -> Path:
-    """按扩展名把 :class:`Document` 写成 ``.md`` / ``.docx`` / ``.pptx``。"""
+    """按扩展名把 :class:`Document` 写成 ``.md`` / ``.docx`` / ``.pptx`` / ``.html``。"""
     target = Path(path)
     suffix = format_suffix(target)
     if suffix in _MARKDOWN_SUFFIXES:
@@ -145,6 +159,10 @@ def save_document(document: "Document", path: PathLike) -> Path:
         from .slides import write_pptx
 
         write_pptx(document, target)
+    elif suffix in _HTML_SUFFIXES:
+        from .html import render_html_page
+
+        target.write_text(render_html_page(document), encoding="utf-8")
     else:
         raise ValueError(
             f"不支持的输出格式: {suffix or '(无扩展名)'!r}. 支持: {', '.join(WRITABLE_SUFFIXES)}"
@@ -213,6 +231,24 @@ class Document:
 
     def add_image(self, path: PathLike, caption: str | None = None) -> "Document":
         return self.add(Image(str(path), caption))
+
+    def add_figure(
+        self,
+        figure: Any,
+        caption: str | None = None,
+        *,
+        dpi: int = 150,
+        image_format: str = "png",
+    ) -> "Document":
+        """把图表对象（任何带 ``savefig`` 的 Figure）内嵌进文档，不产生临时文件。
+
+        Examples:
+            >>> from wei_data_shu.analysis import plot_line
+            >>> Document().add_heading("趋势", 2).add_figure(plot_line(df), caption="月度趋势")
+        """
+        buffer = io.BytesIO()
+        figure.savefig(buffer, format=image_format, dpi=dpi, bbox_inches="tight")
+        return self.add(Image(None, caption, buffer.getvalue(), image_format))
 
     def add_page_break(self) -> "Document":
         return self.add(PageBreak())

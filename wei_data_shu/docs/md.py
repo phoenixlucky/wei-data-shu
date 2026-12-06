@@ -12,6 +12,7 @@ Examples:
 
 from __future__ import annotations
 
+import base64
 import re
 from pathlib import Path
 from typing import Any
@@ -206,7 +207,12 @@ def _render_node(node: Any) -> str:
     if isinstance(node, Table):
         return render_table(node.normalized(), node.header)
     if isinstance(node, Image):
-        return f"![{node.caption or ''}]({node.path or ''})"
+        if node.data is not None:
+            encoded = base64.b64encode(node.data).decode("ascii")
+            src = f"data:image/{node.image_format};base64,{encoded}"
+        else:
+            src = node.path or ""
+        return f"![{node.caption or ''}]({src})"
     if isinstance(node, PageBreak):
         return "---"
     return str(node)

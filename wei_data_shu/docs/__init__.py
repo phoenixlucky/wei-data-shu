@@ -32,6 +32,7 @@ __all__ = [
     "write_markdown",
     # --- HTML 片段预览（零第三方依赖） ---
     "render_html",
+    "render_html_page",
     # --- Word / PowerPoint（需要 wei-data-shu[docs]） ---
     "read_docx",
     "read_pptx",
@@ -48,6 +49,9 @@ __all__ = [
     "to_ppt",
     "to_pptx",
     "to_word",
+    # --- 报表模板 ---
+    "DEFAULT_CSS",
+    "Report",
     # --- 既有 Excel / 文件工作流 ---
     "ExcelHandler",
     "ExcelOperation",
@@ -77,6 +81,7 @@ _EXPORTS = {
     "write_markdown": ("wei_data_shu.docs.md", "write_markdown"),
     # --- HTML ---
     "render_html": ("wei_data_shu.docs.html", "render_html"),
+    "render_html_page": ("wei_data_shu.docs.html", "render_html_page"),
     # --- Word / PowerPoint ---
     "read_docx": ("wei_data_shu.docs.word", "read_docx"),
     "write_docx": ("wei_data_shu.docs.word", "write_docx"),
@@ -93,6 +98,9 @@ _EXPORTS = {
     "to_ppt": ("wei_data_shu.docs.quick", "to_ppt"),
     "to_pptx": ("wei_data_shu.docs.quick", "to_pptx"),
     "to_word": ("wei_data_shu.docs.quick", "to_word"),
+    # --- 报表模板 ---
+    "DEFAULT_CSS": ("wei_data_shu.docs.report", "DEFAULT_CSS"),
+    "Report": ("wei_data_shu.docs.report", "Report"),
     # --- 既有 Excel / 文件工作流 ---
     "ExcelHandler": ("wei_data_shu.docs.workflow", "ExcelHandler"),
     "ExcelOperation": ("wei_data_shu.docs.workflow", "ExcelOperation"),

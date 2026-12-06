@@ -1,5 +1,9 @@
+import asyncio
+import io
+import logging
 import types
 import unittest
+from contextlib import redirect_stdout
 from unittest.mock import patch
 
 import wei_data_shu.utils as utils
@@ -62,6 +66,59 @@ class TestUtilsDomain(unittest.TestCase):
         with patch("wei_data_shu.utils.import_module", return_value=fake_module) as mock_import:
             self.assertIs(utils.generate_password, sentinel)
         mock_import.assert_called_once_with("wei_data_shu.utils.passwords")
+
+
+class TestFnTimer(unittest.TestCase):
+    """0.11.0：返回值保持原样，耗时进日志并挂到 last_elapsed；支持 async。"""
+
+    def test_returns_original_value_and_records_elapsed(self):
+        from wei_data_shu.utils import fn_timer
+
+        @fn_timer
+        def add(a, b):
+            return a + b
+
+        stdout = io.StringIO()
+        with redirect_stdout(stdout), self.assertLogs("wei_data_shu.utils.timing", level="INFO") as logs:
+            self.assertEqual(add(1, 2), 3)
+
+        self.assertEqual(stdout.getvalue(), "")
+        self.assertIsInstance(add.last_elapsed, float)
+        self.assertGreaterEqual(add.last_elapsed, 0.0)
+        self.assertIn("Total time running add", logs.output[0])
+
+    def test_custom_log_level(self):
+        from wei_data_shu.utils import fn_timer
+
+        @fn_timer(log_level=logging.DEBUG)
+        def work():
+            return "ok"
+
+        with self.assertLogs("wei_data_shu.utils.timing", level="DEBUG"):
+            self.assertEqual(work(), "ok")
+
+    def test_elapsed_recorded_even_when_function_raises(self):
+        from wei_data_shu.utils import fn_timer
+
+        @fn_timer
+        def boom():
+            raise ValueError("boom")
+
+        with self.assertLogs("wei_data_shu.utils.timing", level="INFO"), self.assertRaises(ValueError):
+            boom()
+        self.assertGreaterEqual(boom.last_elapsed, 0.0)
+
+    def test_async_function_is_supported(self):
+        from wei_data_shu.utils import fn_timer
+
+        @fn_timer
+        async def add(a, b):
+            await asyncio.sleep(0)
+            return a + b
+
+        with self.assertLogs("wei_data_shu.utils.timing", level="INFO") as logs:
+            self.assertEqual(asyncio.run(add(1, 2)), 3)
+        self.assertIn("Total time running add", logs.output[0])
 
 
 class TestColorPalette(unittest.TestCase):

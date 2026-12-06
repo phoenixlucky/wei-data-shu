@@ -5,22 +5,45 @@ from __future__ import annotations
 import base64
 import logging
 import time
+from collections.abc import Iterable
 from datetime import date, datetime, timedelta
 from typing import Any
 
 logger = logging.getLogger(__name__)
 
+#: 各 ``timeclass`` 在未显式传入 ``Format`` 时使用的默认格式
+_DEFAULT_FORMATS = {"date": "%Y%m%d", "time": "%H%M"}
+
 
 class StringBaba:
-    def __init__(self, input_string: str) -> None:
+    """字符串集合工具。
+
+    ``input_string`` 可以是多行文本，也可以是字符串序列（列表 / 元组 / 任意可迭代对象），
+    两种写法都按「一行一项」处理：
+
+    .. code-block:: python
+
+        StringBaba("苹果\\n香蕉").format_string_sql()          # '"苹果","香蕉"'
+        StringBaba(["苹果手机", "笔记本"]).filter_string_list(["手机"])  # ['苹果手机']
+    """
+
+    def __init__(self, input_string: str | Iterable[str]) -> None:
         self.input_string = input_string
 
-    def format_string_sql(self) -> str:
-        lines = [line.strip() for line in self.input_string.strip().split("\n")]
-        return '"' + '","'.join(lines) + '"'
+    def _items(self) -> list[str]:
+        """把输入统一成去空白、去空项的字符串列表。"""
+        if isinstance(self.input_string, str):
+            return [line.strip() for line in self.input_string.splitlines() if line.strip()]
+        return [str(item).strip() for item in self.input_string if str(item).strip()]
 
-    def filter_string_list(self, filter_list: list[str]) -> list[str]:
-        return [item for item in self.input_string if any(keyword in item for keyword in filter_list)]
+    def format_string_sql(self) -> str:
+        """拼成 SQL ``IN`` 子句可用的 ``"a","b"`` 形式。"""
+        return '"' + '","'.join(self._items()) + '"'
+
+    def filter_string_list(self, filter_list: Iterable[str]) -> list[str]:
+        """筛出包含任一关键字的项（区分大小写，按原始顺序返回）。"""
+        keywords = [str(keyword) for keyword in filter_list if str(keyword)]
+        return [item for item in self._items() if any(keyword in item for keyword in keywords)]
 
 
 class DateFormat:
@@ -28,15 +51,19 @@ class DateFormat:
         self.interval_day = interval_day
         self.timeclass = timeclass
 
-    def get_timeparameter(self, Format: str = "%Y%m%d") -> str | Any:
+    def get_timeparameter(self, Format: str | None = None) -> str | Any:
+        """返回按 ``Format`` 格式化的日期/时间。
+
+        ``Format`` 省略时按 ``timeclass`` 取默认值：``date`` 用 ``%Y%m%d``，
+        ``time`` 用 ``%H%M``；显式传入的格式一律照用，不再被静默改写。
+        """
+        default_format = _DEFAULT_FORMATS.get(self.timeclass)
         if self.timeclass == "date":
-            return (date.today() - timedelta(days=self.interval_day)).strftime(Format)
+            return (date.today() - timedelta(days=self.interval_day)).strftime(Format or default_format or "%Y%m%d")
         if self.timeclass == "timestamp":
             return time.localtime(time.time())
         if self.timeclass == "time":
-            if Format == "%Y%m%d":
-                Format = "%H%M"
-            return time.strftime(Format, time.localtime(time.time()))
+            return time.strftime(Format or default_format or "%H%M", time.localtime(time.time()))
         if self.timeclass == "datetime":
             return datetime.fromtimestamp(int(time.time()))
         raise TypeError("你输入的参数不合理!")

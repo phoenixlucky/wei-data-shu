@@ -11,6 +11,7 @@ Examples:
 
 from __future__ import annotations
 
+import base64
 from html import escape
 from typing import Any
 
@@ -55,8 +56,16 @@ def _table_html(table: Table) -> str:
     return "".join(parts)
 
 
+def _image_src(image: Image) -> str:
+    """内嵌图片转 data URI，本地图片用原路径（转义后放进 src）。"""
+    if image.data is not None:
+        encoded = base64.b64encode(image.data).decode("ascii")
+        return f"data:image/{image.image_format};base64,{encoded}"
+    return escape(image.path or "", quote=True)
+
+
 def _image_html(image: Image) -> str:
-    src = escape(image.path or "", quote=True)
+    src = _image_src(image)
     if not image.caption:
         return f'<img src="{src}" alt="">'
     caption = _text(image.caption)
@@ -97,4 +106,27 @@ def render_html(document: Document, include_title: bool = False) -> str:
     return f'<div style="{_CONTAINER_STYLE}">{body}</div>'
 
 
-__all__ = ["render_html"]
+def render_html_page(
+    document: Document,
+    title: str | None = None,
+    *,
+    include_title: bool = True,
+    lang: str = "zh-CN",
+    css: str | None = None,
+) -> str:
+    """把文档渲染成可直接用浏览器打开的完整 HTML 页面（``.html`` 输出目标）。
+
+    ``css`` 传入一段样式表内容时注入 ``<style>``，用于报告模板等排版；调用方负责
+    保证样式内容可信（不接受外部输入直接拼接）。
+    """
+    page_title = title or document.title or "文档"
+    body = render_html(document, include_title)
+    style = f"<style>\n{css.strip()}\n</style>\n" if css else ""
+    return (
+        "<!DOCTYPE html>\n"
+        f'<html lang="{escape(lang, quote=True)}">\n<head>\n<meta charset="utf-8">\n'
+        f"<title>{escape(page_title, quote=False)}</title>\n{style}</head>\n<body>\n{body}\n</body>\n</html>\n"
+    )
+
+
+__all__ = ["render_html", "render_html_page"]

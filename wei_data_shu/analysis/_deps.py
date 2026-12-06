@@ -54,13 +54,23 @@ def _describe(dep_name: str) -> str:
 
 
 def require_deps(*dep_names: str) -> None:
-    """Raise a friendly ImportError if any required optional dependency is unusable."""
+    """Raise a friendly ImportError if any required optional dependency is unusable.
+
+    ``numpy`` / ``pandas`` / ``matplotlib`` 在导入期就已加载，直接看对象是否为空；
+    其余依赖（如 ``openpyxl``）按需懒加载，用 ``find_spec`` 判断是否安装。
+    """
     available = {
         "numpy": np,
         "pandas": pd,
         "matplotlib": plt,
     }
-    unusable = [name for name in dep_names if available.get(name) is None]
+    unusable: list[str] = []
+    for name in dep_names:
+        if name in available:
+            if available[name] is None:
+                unusable.append(name)
+        elif not _is_installed(name):
+            unusable.append(name)
     if unusable:
         raise ImportError(missing_message(unusable, _EXTRA, import_errors=_IMPORT_ERRORS, installed=_is_installed))
 

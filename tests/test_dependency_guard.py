@@ -35,6 +35,25 @@ class TestSharedDependencyGuard(unittest.TestCase):
         self.assertEqual(_deps.module_name("unknown"), "unknown")
 
 
+class TestAnalysisLazyDeps(unittest.TestCase):
+    """analysis 域里非导入期加载的依赖（openpyxl）也走统一守卫。"""
+
+    def test_missing_lazy_dependency_reports_install_hint(self):
+        from wei_data_shu.analysis import _deps as analysis_deps
+
+        with patch.object(analysis_deps, "_is_installed", return_value=False):
+            with self.assertRaises(ImportError) as ctx:
+                analysis_deps.require_deps("openpyxl")
+        self.assertIn("openpyxl 未安装", str(ctx.exception))
+        self.assertIn("wei-data-shu[analysis]", str(ctx.exception))
+
+    def test_available_lazy_dependency_passes(self):
+        from wei_data_shu.analysis import _deps as analysis_deps
+
+        with patch.object(analysis_deps, "_is_installed", return_value=True):
+            analysis_deps.require_deps("openpyxl")
+
+
 class TestExcelDependencyGuard(unittest.TestCase):
     def test_require_excel_deps_uses_excel_extra(self):
         from wei_data_shu.excel import _deps as excel_deps
