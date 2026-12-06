@@ -102,6 +102,9 @@ class TestMailBulkCli(unittest.TestCase):
 class TestScheduleCli(unittest.TestCase):
     def test_daily_outputs_cron_and_schtasks(self):
         with tempfile.TemporaryDirectory() as tmp:
+            # CLI 会 resolve 工作目录：Windows runner 的 %TEMP% 是 8.3 短路径（RUNNER~1），
+            # 断言前先规范化，避免短/长路径写法不同导致误报。
+            expected_cwd = str(Path(tmp).resolve())
             code, output, _ = _run(
                 ["schedule", "--daily", "08:30", "--cwd", tmp, "--", "wei-data-shu", "report", "a.csv"]
             )
@@ -109,7 +112,7 @@ class TestScheduleCli(unittest.TestCase):
         self.assertIn("30 8 * * *", output)
         self.assertIn("schtasks /Create /SC DAILY /ST 08:30", output)
         self.assertIn("wei-data-shu report a.csv", output)
-        self.assertIn(tmp, output)
+        self.assertIn(expected_cwd, output)
 
     def test_cron_expression_is_passed_through(self):
         code, output, _ = _run(["schedule", "--cron", "*/15 * * * *", "--", "echo", "hi"])
