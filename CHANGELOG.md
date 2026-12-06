@@ -9,6 +9,16 @@ The format is based on Keep a Changelog and the project follows Semantic Version
 
 ## [Unreleased]
 
+## [0.18.1] - 2026-12-06
+
+### Fixed
+
+- `tests/test_cli_bulk_schedule.py` 的 `schedule` 用例改为断言 `Path(--cwd).resolve()` 之后的目录。原断言直接比对 `tempfile` 返回的原始路径，在 Windows 8.3 短路径环境（如 GitHub runner 的 `C:\Users\RUNNER~1\...`）下失败，导致 sdist 自带的测试套件在 CI 之外也会挂一条；0.18.0 的 wheel 与运行时功能不受影响
+
+### Changed
+
+- 版本号提升至 `0.18.1`
+
 ## [0.18.0] - 2026-12-06
 
 ### Changed

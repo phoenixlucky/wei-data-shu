@@ -496,16 +496,17 @@ print(to_markdown([["渠道", "销售额"], ["电商", 12580]], title="月报"))
 > 0.16.0：Excel 报表排版（冻结 / 筛选 / 条件格式 / 打印）。
 > 0.17.0：假设检验、PostgreSQL、逐人模板群发、`schedule` 定时任务命令。
 > 0.18.0：聚合发布，把 0.11.0–0.17.0 的变更一次性发布到 PyPI（上一已发布版本为 0.10.0）。
+> 0.18.1：修复 `schedule` 用例在 Windows 8.3 短路径下的断言（仅测试，功能无变化）。
 
 ---
 
 ## 🚢 发布
 
-打 `wei-data-shu-<版本>` 格式的 tag（例如 `wei-data-shu-0.18.0`）并推送，CI 会自动构建并发布到 PyPI：
+打 `wei-data-shu-<版本>` 格式的 tag（例如 `wei-data-shu-0.18.1`）并推送，CI 会自动构建并发布到 PyPI：
 
 ```bash
-git tag wei-data-shu-0.18.0
-git push origin wei-data-shu-0.18.0
+git tag wei-data-shu-0.18.1
+git push origin wei-data-shu-0.18.1
 ```
 
 > 前提：仓库需配置 `PYPI_TOKEN` secret（见 [release.yml](.github/workflows/release.yml)）。
